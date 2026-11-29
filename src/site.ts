@@ -145,17 +145,20 @@ export const timeline: { heading: string; entries: Entry[] }[] = [
 export const library: { title: string; year: number; author: string; kind: 'book' | 'manga' | 'manhwa'; cover: string; color: string; ink: string }[] = [
   { title: 'Sun and Steel', year: 1968, author: 'Yukio Mishima', kind: 'book', cover: '/library/sun-and-steel.webp', color: '#C8322A', ink: '#fff' },
   { title: 'Dungeon Crawler Carl', year: 2020, author: 'Matt Dinniman', kind: 'book', cover: '/library/dungeon-crawler-carl.webp', color: '#F2C21B', ink: '#17160f' },
-  { title: "We'll Prescribe You a Cat", year: 2023, author: 'Syou Ishida', kind: 'book', cover: '/library/prescribe-a-cat.webp', color: '#EFEAE0', ink: '#17160f' },
   { title: 'Strange Pictures', year: 2022, author: 'Uketsu', kind: 'book', cover: '/library/strange-pictures.webp', color: '#7CCB4A', ink: '#17160f' },
-  { title: 'Murder on the Orient Express', year: 1934, author: 'Agatha Christie', kind: 'book', cover: '/library/orient-express.webp', color: '#3F3B2C', ink: '#fff' },
-  { title: 'The A.B.C. Murders', year: 1936, author: 'Agatha Christie', kind: 'book', cover: '/library/abc-murders.webp', color: '#7A2E22', ink: '#fff' },
+  { title: 'The Art of Doing Science and Engineering', year: 1997, author: 'Richard W. Hamming', kind: 'book', cover: '/library/hamming.webp', color: '#3B4232', ink: '#E2B33C' },
+  { title: 'Functional Programming in Scala', year: 2014, author: 'Paul Chiusano and Rúnar Bjarnason', kind: 'book', cover: '/library/fp-scala.webp', color: '#E8382B', ink: '#17160f' },
+  { title: 'Designing Data-Intensive Applications', year: 2017, author: 'Martin Kleppmann', kind: 'book', cover: '/library/ddia.webp', color: '#D9283A', ink: '#fff' },
+  { title: 'AI Engineering', year: 2025, author: 'Chip Huyen', kind: 'book', cover: '/library/ai-engineering.webp', color: '#F4F2EC', ink: '#17160f' },
   { title: 'Eternally Regressing Knight', year: 2024, author: 'Soulpung', kind: 'manhwa', cover: '/library/eternally-regressing-knight.webp', color: '#5B4030', ink: '#fff' },
   { title: 'Raising Villains the Right Way', year: 2025, author: 'Bomhanbangul', kind: 'manhwa', cover: '/library/raising-villains.webp', color: '#3A1E3A', ink: '#fff' },
   { title: 'Star Embracing Swordmaster', year: 2023, author: 'Q10', kind: 'manhwa', cover: '/library/star-embracing-swordmaster.webp', color: '#1E4F7A', ink: '#fff' },
   { title: 'Got Dropped into a Ghost Story, Still Gotta Work', year: 2026, author: 'Baek Deok-su', kind: 'manhwa', cover: '/library/ghost-story-still-gotta-work.webp', color: '#2A2A30', ink: '#fff' },
+  { title: 'Myst, Might, Mayhem', year: 2024, author: 'Hanjung Wolya', kind: 'manhwa', cover: '/library/myst-might-mayhem.webp', color: '#2B2550', ink: '#fff' },
   { title: '20th Century Boys', year: 1999, author: 'Naoki Urasawa', kind: 'manga', cover: '/library/20th-century-boys.webp', color: '#E4DED0', ink: '#17160f' },
   { title: 'Katekyo Hitman Reborn!', year: 2004, author: 'Akira Amano', kind: 'manga', cover: '/library/katekyo-hitman-reborn.webp', color: '#F2D23A', ink: '#17160f' },
   { title: 'Detective Conan', year: 1994, author: 'Gosho Aoyama', kind: 'manga', cover: '/library/detective-conan.webp', color: '#D9A441', ink: '#17160f' },
+  { title: 'Space Brothers', year: 2007, author: 'Chūya Koyama', kind: 'manga', cover: '/library/space-brothers.webp', color: '#E2582A', ink: '#fff' },
 ];
 
 // In the bag: the things I carry every day, as die-cut stickers on the home page, grouped into lots.
