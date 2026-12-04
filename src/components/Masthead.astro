@@ -1,16 +1,11 @@
 ---
 // The home page's opening, as a paper goes to press: the B.C.A. masthead stamps onto a blank sheet, a
 // double rule draws under it, the dateline comes up, then the sheet lifts away and the page's first lines
-// are set in one after another. About 2.4 seconds, once per session, never under reduced motion. CSS only:
+// are set in one after another. About 2.4 seconds, on every load, never under reduced motion. CSS only:
 // one class on <html>, set before paint, runs it all.
 ---
 <script is:inline>
-  try {
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('stamped')) {
-      sessionStorage.setItem('stamped', '1');
-      document.documentElement.classList.add('stamping');
-    }
-  } catch {}
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('stamping');
 </script>
 
 <div class="press-sheet" aria-hidden="true">
