@@ -91,7 +91,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   </head>
   <body>
     <!-- The header: the plain bar at the top of the page; scrolled, a pill folded to the mark that opens on hover,
-         focus or (on phones) a tap or the way back up. The styles and the script below say how. -->
+         focus or (on touch screens) a tap. The styles and the script below say how. -->
     <header class="top flat">
       <a class="mark" href="/" aria-label={`${site.name}, home`}>B<span>.</span>C<span>.</span>A<span>.</span></a>
       <nav class="tabs" aria-label="Pages">
@@ -164,27 +164,28 @@ const external = (href: string) => !href.startsWith('mailto:');
       new IntersectionObserver(([e]) => document.querySelector('.rail').classList.toggle('away', e.isIntersecting))
         .observe(document.querySelector('footer'));
 
-      // Touch screens have no hover, so the page's scroll folds the header pill: down past the top folds it,
-      // up opens it, and a tap on the folded pill opens it rather than following the link under the finger.
-      // The header: the plain bar at the top of the page, the pill once the page scrolls. On touch screens the
-      // scroll also folds the pill on the way down and opens it on the way up, and a tap on the folded pill opens
-      // it rather than following the link under the finger.
+      // The header: the plain bar at the top of the page, the pill once the page scrolls. On touch screens a tap
+      // on the folded pill opens it rather than following the link under the finger, and a scroll or a tap
+      // anywhere else folds it again.
       {
         const top = document.querySelector('.top'), tabs = top.querySelector('.tabs'), here = tabs.querySelector('[aria-current]');
         const touch = matchMedia('(hover: none)').matches;
         let last = scrollY;
         const update = () => {
           top.classList.toggle('flat', scrollY < 8);
-          if (touch && Math.abs(scrollY - last) >= 8) { top.classList.toggle('folded', scrollY > last); last = scrollY; }
+          if (touch && Math.abs(scrollY - last) >= 8) { top.classList.remove('open'); last = scrollY; }
         };
         // Where the pill's pages scroll, bring the current one to the middle of the strip once it is open.
         const centre = () => { if (here && tabs.clientWidth) tabs.scrollTo({ left: here.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - here.offsetWidth) / 2, behavior: 'smooth' }); };
         update();
         addEventListener('scroll', update, { passive: true });
         tabs.addEventListener('transitionend', (e) => { if (e.target === tabs && e.propertyName === 'max-width') centre(); });
-        if (touch) top.addEventListener('click', (e) => {
-          if (!top.classList.contains('flat') && top.classList.contains('folded')) { e.preventDefault(); top.classList.remove('folded'); }
-        });
+        if (touch) {
+          top.addEventListener('click', (e) => {
+            if (!top.classList.contains('flat') && !top.classList.contains('open')) { e.preventDefault(); top.classList.add('open'); }
+          });
+          document.addEventListener('click', (e) => { if (!top.contains(e.target)) top.classList.remove('open'); });
+        }
       }
 
       document.getElementById('theme').addEventListener('click', () => {
@@ -325,7 +326,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   /* The header has two looks. At the top of the page it is the plain bar: the mark at the left, the pages in a
      row at the right, a hairline under it. Once the page scrolls it closes into a pill floating over the page,
      in the page's colours turned over and folded down to the mark; it opens on hover or keyboard focus, and on
-     phones on a tap or on the way back up. The change is a transition, so the bar shrinks into the pill (the
+     touch screens on a tap (on phones as a dropdown). The change is a transition, so the bar shrinks into the pill (the
      width only where the browser can animate to fit-content). Margins centre the pill, not a transform, so the
      home intro can slide it in. z-index: above the rail, under the flashlight. */
   .top {
@@ -360,7 +361,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     .top:not(.flat):not(:hover):not(:has(:focus-visible)) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; transition-delay: 0.35s; }
   }
   @media (hover: none) {
-    .top.folded:not(.flat) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; }
+    .top:not(.flat):not(.open) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; }
   }
   /* The plain bar, as the header was before the pill. */
   .top.flat {
@@ -388,17 +389,23 @@ const external = (href: string) => !href.startsWith('mailto:');
   @media (prefers-reduced-motion: reduce) { .top, .mark, .tabs, .resume, .clk, #theme { transition: none; } }
   /* Narrower screens: the pill centres in the room left of the theme button. */
   @media (max-width: 900px) { .top { right: 56px; max-width: calc(100vw - 80px); } }
-  /* Phones: the pill drops the clock, and its pages, which don't all fit, scroll sideways under faded edges.
-     The plain bar keeps its old phone layout: the mark on a row of its own beside the theme button, the pages
-     spread across the row under it. */
+  /* Phones: the pages don't fit in a row, so the pill opens as a dropdown instead, the mark on top and every
+     page and the resume stacked under it, all in view. The plain bar keeps its old phone layout: the mark on a
+     row of its own beside the theme button, the pages spread across the row under it. */
   @media (max-width: 480px) {
     main { padding-top: 64px; }
     .clk { display: none; }
-    .top { letter-spacing: 0.04em; }
-    .mark { font-size: 17px; }
-    .tabs { mask-image: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 10px), transparent); }
-    .tabs a { padding-inline: 9px; }
-    .resume { padding-inline: 10px; }
+    .top:not(.flat) { flex-direction: column; align-items: stretch; border-radius: 22px; }
+    .top.open:not(.flat) { min-width: 200px; padding-bottom: 8px; }
+    .top:not(.flat) .mark { padding: 8px 12px; font-size: 17px; text-align: center; }
+    .top:not(.flat) .tabs { flex-direction: column; overflow: visible; }
+    .top:not(.flat) :is(.tabs a, .resume) { padding: 12px 16px; border-radius: 14px; font-size: 13px; }
+    .top:not(.flat) .resume { margin: 4px 0 0; }
+    .top:not(.flat) :is(.tabs, .resume) {
+      max-width: none; max-height: 320px;
+      transition: max-height 0.35s cubic-bezier(0.34, 1.1, 0.64, 1), opacity 0.2s, padding 0.3s, margin 0.3s, border-width 0.3s;
+    }
+    .top:not(.flat):not(.open) :is(.tabs, .resume) { max-height: 0; opacity: 0; padding-block: 0; margin: 0; border-width: 0; }
     .top.flat { flex-wrap: wrap; gap: 4px 22px; padding-right: var(--gutter); }
     .top.flat .mark { flex-basis: 100%; }
     .top.flat .tabs { flex: 1; justify-content: space-between; gap: 4px; }
