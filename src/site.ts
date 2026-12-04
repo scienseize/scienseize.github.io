@@ -92,6 +92,13 @@ export const timeline: { heading: string; entries: Entry[] }[] = [
     heading: 'Recognition',
     entries: [
       {
+        org: 'Huawei ICT Competition 2026–2027',
+        project: 'biosentry',
+        photos: ['/photos/huawei-innovation-third-prize.webp'],
+        note: 'Innovation Track',
+        roles: [{ title: 'Third Prize, Philippines', years: 'Dec 2026' }],
+      },
+      {
         org: 'I-RISE Conference 2026',
         project: 'energy-anatomy',
         note: 'International Research and Innovation for Sustainable Education',
@@ -208,6 +215,7 @@ export const bag: { lot: string; items: BagItem[] }[] = [
 ];
 
 export const photos: { image?: string; caption: string }[] = [
+  { image: '/photos/huawei-innovation-third-prize.webp', caption: 'Third Prize, Innovation Track · Huawei ICT Competition Philippines Awarding, Dec 2026' },
   { image: '/photos/huawei-global-final.webp', caption: 'Grand Prize, Cloud Track · Huawei ICT Competition Global Final, Shenzhen, May 2025' },
   { image: '/photos/huawei-third-prize.webp', caption: 'Third Prize, Computing Track · 10th Huawei ICT Competition Philippines Awarding, Dec 2025' },
   { image: '/photos/lakad-demo.webp', caption: 'Demoing Lakad to the President of Poland · Poland–Philippines IT Business Summit Hackathon, Oct 2026' },

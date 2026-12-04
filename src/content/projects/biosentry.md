@@ -8,6 +8,10 @@ images: [/projects/biosentry.png, /projects/biosentry-ward-sim.png, /projects/bi
 cover: /projects/biosentry-patch.webp
 tools: [FastAPI, React, TypeScript]
 role: Developer, with the Kitchen team
+status: Third Prize, Innovation Track, Huawei ICT Competition 2026–2027
+award: Third prize
+summary: >-
+  An early-warning dashboard that ranks ward patients by their NEWS2 score, so clinicians know who to see first. A ward simulator runs a synthetic hospital in the browser, with vital signs from a modeled biosensor patch.
 links:
   - { label: Dashboard, href: "https://github.com/kitchen-station/BioSentry-Intelligence" }
   - { label: Ward sim, href: "https://github.com/kitchen-station/biosentry-ward-sim" }
