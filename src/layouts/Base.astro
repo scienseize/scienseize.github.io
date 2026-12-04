@@ -161,25 +161,16 @@ const external = (href: string) => !href.startsWith('mailto:');
         try { localStorage.setItem('theme', next); } catch {}
       });
 
-      // Flashlight: a soft, warm beam follows the mouse with a slight lag, like a detective's torch.
-      // Mouse only. With reduced motion it follows at once, with no lag.
+      // Flashlight: a soft, warm beam that sits right under the mouse, like a detective's torch. Mouse only.
+      // It used to trail behind the mouse, which read as lag.
       {
         const lamp = document.querySelector('.flashlight');
         if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-          const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-          let x = 0, y = 0, tx = 0, ty = 0, raf = 0;
-          const paint = () => { lamp.style.setProperty('--fx', `${x}px`); lamp.style.setProperty('--fy', `${y}px`); };
-          const follow = () => {
-            x += (tx - x) * 0.18; y += (ty - y) * 0.18;
-            paint();
-            raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.5 ? requestAnimationFrame(follow) : 0;
-          };
           addEventListener('pointermove', (e) => {
             if (e.pointerType !== 'mouse') return;
-            tx = e.clientX; ty = e.clientY;
-            if (calm || !lamp.classList.contains('on')) { x = tx; y = ty; paint(); lamp.classList.add('on'); }
-            else if (!raf) raf = requestAnimationFrame(follow);
-          });
+            lamp.style.transform = `translate(${e.clientX}px, ${e.clientY}px) translate(-50%, -50%)`;
+            lamp.classList.add('on');
+          }, { passive: true });
           document.documentElement.addEventListener('mouseleave', () => lamp.classList.remove('on'));
         }
       }
@@ -222,10 +213,14 @@ const external = (href: string) => !href.startsWith('mailto:');
     --beam-blend: normal;
     color-scheme: dark;
   }
+  /* Twice the window in each direction with the beam at its centre, so however far it is moved it covers
+     the window. It is painted once and moved with a transform; repainting the whole window on every
+     frame was slow over the footer print. */
   .flashlight {
-    position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: 0; transition: opacity 0.4s;
+    position: fixed; left: 0; top: 0; width: 200vw; height: 200vh; z-index: 50; pointer-events: none;
+    opacity: 0; transition: opacity 0.4s; will-change: transform; transform: translate(-50%, -50%);
     mix-blend-mode: var(--beam-blend);
-    background: radial-gradient(circle 170px at var(--fx, -999px) var(--fy, -999px),
+    background: radial-gradient(circle 170px at 50% 50%,
       var(--beam), var(--beam-edge) 50%, transparent 72%, var(--beam-dark));
   }
   .flashlight.on { opacity: 1; }
