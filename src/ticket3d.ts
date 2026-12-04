@@ -4,7 +4,7 @@
 // other side. About 2.6 seconds once three.js is here. TicketIntro.astro loads this only when the intro is due,
 // and everything in it is thrown away when it ends.
 import {
-  CanvasTexture, CylinderGeometry, DirectionalLight, Euler, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial,
+  CanvasTexture, CylinderGeometry, DirectionalLight, Euler, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene,
   ShadowMaterial, Shape, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
@@ -249,7 +249,11 @@ export async function play(box: HTMLElement, done: () => void) {
   body.castShadow = body.receiveShadow = chad.castShadow = true;
   chad.position.set(HX, HY, bow(HX));
   chad.rotation.y = -Math.atan(slope(HX));
-  ticket.add(body, chad);
+  // The hole stays shut to the light, so the ticket's shadow on the page doesn't get a bright second hole: an
+  // unseen copy of the dot that only casts a shadow.
+  const plug = new Mesh(dot, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  plug.position.copy(chad.position); plug.rotation.copy(chad.rotation); plug.castShadow = true;
+  ticket.add(body, chad, plug);
   scene.add(ticket);
 
   const steel = new MeshStandardMaterial({ color: '#a9afb7', metalness: 1, roughness: 0.24 });
