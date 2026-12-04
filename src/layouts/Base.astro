@@ -99,8 +99,8 @@ const external = (href: string) => !href.startsWith('mailto:');
       </nav>
       <a class="resume" href={resume.href}>{resume.label}</a>
       <time class="clk" aria-hidden="true"></time>
+      <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
     </header>
-    <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
 
     <main><slot /></main>
 
@@ -166,7 +166,7 @@ const external = (href: string) => !href.startsWith('mailto:');
 
       // The header: the plain bar at the top of the page, the pill once the page scrolls. On touch screens a tap
       // on the folded pill opens it rather than following the link under the finger, and a scroll or a tap
-      // anywhere else folds it again.
+      // anywhere else folds it again. With a mouse, the theme button beside the pill leaves the pill as it is.
       {
         const top = document.querySelector('.top'), tabs = top.querySelector('.tabs'), here = tabs.querySelector('[aria-current]');
         const touch = matchMedia('(hover: none)').matches;
@@ -180,8 +180,13 @@ const external = (href: string) => !href.startsWith('mailto:');
         update();
         addEventListener('scroll', update, { passive: true });
         tabs.addEventListener('transitionend', (e) => { if (e.target === tabs && e.propertyName === 'max-width') centre(); });
-        if (touch) {
+        if (!touch) {
+          const theme = document.getElementById('theme');
+          theme.addEventListener('pointerenter', () => { if (!tabs.offsetWidth) top.classList.add('hold'); });
+          theme.addEventListener('pointerleave', () => top.classList.remove('hold'));
+        } else {
           top.addEventListener('click', (e) => {
+            if (e.target.closest('#theme')) return;
             if (!top.classList.contains('flat') && !top.classList.contains('open')) { e.preventDefault(); top.classList.add('open'); }
           });
           document.addEventListener('click', (e) => { if (!top.contains(e.target)) top.classList.remove('open'); });
@@ -331,7 +336,7 @@ const external = (href: string) => !href.startsWith('mailto:');
      home intro can slide it in. z-index: above the rail, under the flashlight. */
   .top {
     position: fixed; z-index: 45; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 0; right: 0;
-    width: fit-content; max-width: calc(100vw - 24px); margin-inline: auto;
+    width: fit-content; max-width: calc(100vw - 128px); margin-inline: auto;
     display: flex; align-items: center; gap: 0; padding: 5px;
     border-radius: 999px; background: var(--ink); color: var(--bg);
     box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
@@ -357,8 +362,11 @@ const external = (href: string) => !href.startsWith('mailto:');
      again a moment after the pointer leaves. Mouse: hover or keyboard focus opens it. Touch: a class the scroll sets. */
   .tabs, .resume, .clk { max-width: 640px; transition: max-width 0.3s cubic-bezier(0.34, 1.2, 0.64, 1), opacity 0.2s, padding 0.3s, margin 0.3s, border-width 0.3s; }
   @media (hover: hover) {
-    .top:not(.flat)::after { content: ''; position: absolute; inset: -14px -32px -10px; z-index: -1; }
-    .top:not(.flat):not(:hover):not(:has(:focus-visible)) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; transition-delay: 0.35s; }
+    .top:not(.flat)::after { content: ''; position: absolute; inset: -14px 0 -10px -32px; z-index: -1; }
+    /* .hold: the pointer went onto the theme button while the pill was folded, so it stays folded (opening
+       would slide the button out from under the pointer). */
+    .top:not(.flat):not(:hover):not(:has(a:focus-visible)) :is(.tabs, .resume, .clk),
+    .top.hold:not(.flat) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; transition-delay: 0.35s; }
   }
   @media (hover: none) {
     .top:not(.flat):not(.open) :is(.tabs, .resume, .clk) { max-width: 0; opacity: 0; padding-inline: 0; margin: 0; border-width: 0; }
@@ -377,25 +385,27 @@ const external = (href: string) => !href.startsWith('mailto:');
   .top.flat .clk { display: none; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  /* The theme button sits just past the pill's right edge, so the pill itself stays centred; in the plain bar
+     it goes back to the bar's right end. */
   #theme {
-    position: fixed; z-index: 45; top: calc(env(safe-area-inset-top, 0px) + 14px); right: 12px;
+    position: absolute; top: 0; left: calc(100% + 8px);
     width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
     font: 17px/1 var(--mono); color: var(--muted); background: var(--paper); cursor: pointer;
     border: 1px solid var(--line); border-radius: 50%;
-    transition: top 0.3s, right 0.3s, width 0.3s, height 0.3s, border-radius 0.3s, background-color 0.3s, color 0.3s;
+    transition: width 0.3s, height 0.3s, border-radius 0.3s, background-color 0.3s, color 0.3s;
   }
   #theme:hover { color: var(--ink); }
-  .top.flat + #theme { top: 4px; right: var(--gutter); width: 34px; height: 30px; border-radius: 4px; background: none; color: var(--ink); font-size: 15px; }
+  .top.flat #theme { top: 4px; left: auto; right: var(--gutter); width: 34px; height: 30px; border-radius: 4px; background: none; color: var(--ink); font-size: 15px; }
   @media (prefers-reduced-motion: reduce) { .top, .mark, .tabs, .resume, .clk, #theme { transition: none; } }
-  /* Narrower screens: the pill centres in the room left of the theme button. */
-  @media (max-width: 900px) { .top { right: 56px; max-width: calc(100vw - 80px); } }
   /* Phones: the pages don't fit in a row, so the pill opens as a dropdown instead, the mark on top and every
      page and the resume stacked under it, all in view. The plain bar keeps its old phone layout: the mark on a
      row of its own beside the theme button, the pages spread across the row under it. */
   @media (max-width: 480px) {
     main { padding-top: 64px; }
     .clk { display: none; }
-    .top:not(.flat) { flex-direction: column; align-items: stretch; border-radius: 22px; }
+    /* The pill sits at the far right, the theme button just left of it. */
+    .top:not(.flat) { right: 12px; margin-right: 0; max-width: calc(100vw - 76px); flex-direction: column; align-items: stretch; border-radius: 22px; }
+    .top:not(.flat) #theme { left: auto; right: calc(100% + 8px); }
     .top.open:not(.flat) { min-width: 200px; padding-bottom: 8px; }
     .top:not(.flat) .mark { padding: 8px 12px; font-size: 17px; text-align: center; }
     .top:not(.flat) .tabs { flex-direction: column; overflow: visible; }

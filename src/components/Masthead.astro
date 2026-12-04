@@ -63,7 +63,7 @@
   :global(html.stamping) .hole { animation: hole 0.1s ease-out 0.9s forwards; }
   :global(html.stamping) .stub { animation: tear 0.55s cubic-bezier(0.5, 0, 0.75, 0) 1.2s forwards; }
   /* The header and the page's first lines are set in once the sheet is off, one line after another. */
-  :global(html.stamping .top), :global(html.stamping #theme), :global(html.stamping .intro > *) { animation: set 0.6s cubic-bezier(0.23, 1, 0.32, 1) var(--at, 1.9s) both; }
+  :global(html.stamping .top), :global(html.stamping .intro > *) { animation: set 0.6s cubic-bezier(0.23, 1, 0.32, 1) var(--at, 1.9s) both; }
   :global(html.stamping .intro > :nth-child(2)) { --at: 1.98s; }
   :global(html.stamping .intro > :nth-child(3)) { --at: 2.06s; }
   :global(html.stamping .intro > :nth-child(4)) { --at: 2.14s; }
