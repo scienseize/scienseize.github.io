@@ -85,7 +85,7 @@ let fileCount = 0;
                     </ul>
                     {f.shot && (
                       <figure class="file-print">
-                        <img src={f.shot} alt={e.paper ? `A figure from “${e.paper}”` : `Screenshot of ${f.title}`} loading="lazy" />
+                        <img src={f.shot} alt={e.paper ? `A figure from “${e.paper}”` : `Screenshot of ${f.title}`} loading="lazy" decoding="async" />
                         {e.paper && <figcaption>From “{e.paper}”</figcaption>}
                       </figure>
                     )}
@@ -98,7 +98,7 @@ let fileCount = 0;
                     {f.shots.length > 0 && (
                       <div class="file-photos">
                         {f.shots.map((ph) => (
-                          <figure class="file-print"><img src={ph.src} alt={ph.caption} loading="lazy" /><figcaption>{ph.caption}</figcaption></figure>
+                          <figure class="file-print"><img src={ph.src} alt={ph.caption} loading="lazy" decoding="async" /><figcaption>{ph.caption}</figcaption></figure>
                         ))}
                       </div>
                     )}
@@ -504,8 +504,12 @@ let fileCount = 0;
       #f3ecda;
     box-shadow: inset 0 0 70px rgb(120 85 35 / 0.2), 0 20px 50px rgb(0 0 0 / 0.4);
   }
-  .file[open] { animation: file-in 0.35s cubic-bezier(0.2, 0.9, 0.2, 1); }
-  @keyframes file-in { from { opacity: 0; transform: translateY(14px) rotate(-1deg) scale(0.97); } }
+  /* Only opacity and a slide, which the GPU can do alone: a tilt or scale made phones redraw the textured
+     paper and its photos on every frame. */
+  .file[open] { animation: file-in 0.3s cubic-bezier(0.2, 0.9, 0.2, 1); }
+  .file[open]::backdrop { animation: fade-in 0.3s ease-out; }
+  @keyframes file-in { from { opacity: 0; transform: translateY(16px); } }
+  @keyframes fade-in { from { opacity: 0; } }
   .file::backdrop { background: radial-gradient(ellipse at center, rgb(15 14 10 / 0.5), rgb(15 14 10 / 0.82)); }
   :global(html:has(dialog.file[open])) { overflow: hidden; }
   .file-inner { max-height: 88dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0 clamp(20px, 6vw, 40px) 32px; }
@@ -550,7 +554,7 @@ let fileCount = 0;
   .file-summary { margin: 28px 0 0; font: 17px/1.7 var(--serif); }
   .file-photos { display: grid; gap: 8px; }
   .file-photos .file-print:nth-child(even) { transform: rotate(1.2deg); }
-  @media (prefers-reduced-motion: reduce) { .file[open] { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .file[open], .file[open]::backdrop { animation: none; } }
   .role { display: flex; align-items: baseline; gap: 8px; margin: 2px 0; color: var(--muted); }
   .role .dots { flex: 1; border-bottom: 1px dotted var(--muted); opacity: 0.5; transform: translateY(-4px); }
   .role .meta { white-space: nowrap; }

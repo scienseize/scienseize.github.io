@@ -1,6 +1,6 @@
 ---
 // The end of the line, at the foot of every page: the train from the banner at the top crosses a stone
-// viaduct and pulls into a station town, over and over, in a halftone print in the page's own ink, with
+// viaduct and stands on it, just short of a station town, in a halftone print in the page's own ink, with
 // no paper behind it, so the sky is the page. The station clock shows the time where I am.
 // Back to front: water (the scene mirrored, broken by ripples), the rocky bank on the left, the viaduct
 // and the train with its smoke, the station and its clock tower, the town, cypresses, near and far hills.
@@ -103,7 +103,7 @@ import { site } from '../site';
   };
   // Smoke from the chimney, trailing back over the coaches, lifting and billowing as it goes. It thins
   // out as the engine goes into the station.
-  let t = 0; // seconds, for the billowing
+  const t = 0; // the smoke's billow, fixed now that the train stands still
   const smoke = (x: number, y: number) => {
     const fade = Math.min(1, Math.max(0, (V1 + 50 * k - TF) / (40 * k)));
     if (!fade) return 0;
@@ -254,34 +254,14 @@ import { site } from '../site';
     hands();
   };
 
-  // The run: the train comes in from the left edge, crosses the viaduct and pulls into the station until
-  // its last coach is inside, waits a moment, then the next one comes. About 25 seconds on a wide screen.
-  // With reduced motion it stands still on the viaduct, just short of the station.
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const WAIT = 3; // seconds with the line empty
-  const place = () => {
-    if (calm) { TF = V1 - 24 * k; return; }
-    const from = -10 * k, to = V1 + 66 * k + 190 * k, speed = 48 * k, run = (to - from) / speed;
-    TF = from + Math.min(t % (run + WAIT), run) * speed;
-  };
+  // The train stands still on the viaduct, just short of the station. It used to run, but redrawing the
+  // print 30 times a second was too slow on some devices.
+  const place = () => { TF = V1 - 24 * k; };
 
   new ResizeObserver(() => { resize(); place(); build(); draw(); }).observe(canvas);
   new MutationObserver(() => { build(); draw(); }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
   // A still train only needs a new frame when the minute changes, for the clock.
-  setInterval(() => { const [h, m] = time.formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => Number(p.value)); if (calm && `${h}:${m}` !== shown) draw(); }, 15000);
-  if (!calm) {
-    // About 30 frames a second, only while the print is on screen and the tab is visible.
-    let visible = false, last = 0, raf = 0;
-    const loop = (now: number) => {
-      raf = 0;
-      if (!visible || document.hidden) return;
-      if (now - last >= 33) { t += Math.min(0.1, (now - (last || now)) / 1000); last = now; place(); draw(); }
-      raf = requestAnimationFrame(loop);
-    };
-    const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
-  }
+  setInterval(() => { const [h, m] = time.formatToParts(new Date()).filter((p) => p.type !== 'literal').map((p) => Number(p.value)); if (`${h}:${m}` !== shown) draw(); }, 15000);
 </script>
 
 <style>
