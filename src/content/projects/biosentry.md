@@ -4,7 +4,7 @@ order: 2
 kind: Clinical triage
 year: '2026'
 blurb: An early-warning dashboard for Philippine hospital wards.
-images: [/projects/biosentry.png, /projects/biosentry-ward-sim.png, /projects/biosentry-patch.webp]
+images: [/projects/biosentry.webp, /projects/biosentry-ward-sim.webp, /projects/biosentry-patch.webp]
 cover: /projects/biosentry-patch.webp
 tools: [FastAPI, React, TypeScript]
 role: Developer, with the Kitchen team
