@@ -1,0 +1,57 @@
+---
+// The home page's opening, as a paper goes to press: the B.C.A. masthead stamps onto a blank sheet, a
+// double rule draws under it, the dateline comes up, then the sheet lifts away and the page's first lines
+// are set in one after another. About 2.4 seconds, once per session, never under reduced motion. CSS only:
+// one class on <html>, set before paint, runs it all.
+---
+<script is:inline>
+  try {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !sessionStorage.getItem('stamped')) {
+      sessionStorage.setItem('stamped', '1');
+      document.documentElement.classList.add('stamping');
+    }
+  } catch {}
+</script>
+
+<div class="press-sheet" aria-hidden="true">
+  <p class="masthead">B<span>.</span>C<span>.</span>A<span>.</span></p>
+  <span class="rule"></span>
+  <p class="dateline">Manila edition</p>
+</div>
+
+<style>
+  .press-sheet { display: none; }
+  :global(html.stamping) .press-sheet {
+    position: fixed; inset: 0; z-index: 90; pointer-events: none;
+    display: grid; place-content: center; justify-items: center; gap: 14px;
+    background: var(--bg);
+    animation: lift 0.6s cubic-bezier(0.7, 0, 0.2, 1) 1.4s both;
+  }
+  .masthead { margin: 0; font: clamp(4rem, 14vw, 9rem)/1 var(--deco); letter-spacing: 0.02em; color: var(--ink); }
+  .masthead span { color: var(--accent); }
+  /* A newspaper's double rule: a heavy line over a hairline. */
+  .rule { width: min(80vw, 640px); height: 7px; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); transform-origin: left; }
+  .dateline { margin: 0; font: 12px var(--mono); letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+
+  :global(html.stamping) .masthead { animation: stamp 0.5s cubic-bezier(0.2, 0.9, 0.2, 1) 0.15s both; }
+  :global(html.stamping) .rule { animation: draw 0.5s cubic-bezier(0.23, 1, 0.32, 1) 0.55s both; }
+  :global(html.stamping) .dateline { animation: set 0.4s ease-out 0.75s both; }
+  /* The header and the page's first lines are set in once the sheet is off, one line after another. */
+  :global(html.stamping .top), :global(html.stamping .intro > *) { animation: set 0.6s cubic-bezier(0.23, 1, 0.32, 1) var(--at, 1.7s) both; }
+  :global(html.stamping .intro > :nth-child(2)) { --at: 1.78s; }
+  :global(html.stamping .intro > :nth-child(3)) { --at: 1.86s; }
+  :global(html.stamping .intro > :nth-child(4)) { --at: 1.94s; }
+  :global(html.stamping .intro > :nth-child(5)) { --at: 2.02s; }
+  :global(html.stamping .intro > :nth-child(6)) { --at: 2.1s; }
+  :global(html.stamping .intro > :nth-child(7)) { --at: 2.18s; }
+  :global(html.stamping .intro > :nth-child(n + 8)) { --at: 2.26s; }
+
+  @keyframes stamp {
+    from { opacity: 0; transform: scale(1.12); filter: blur(6px); }
+    60% { opacity: 1; transform: scale(0.98); filter: none; }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes draw { from { transform: scaleX(0); } }
+  @keyframes set { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes lift { to { transform: translateY(-100%); visibility: hidden; } }
+</style>
