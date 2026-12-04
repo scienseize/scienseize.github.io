@@ -334,6 +334,9 @@ export async function play(box: HTMLElement, done: () => void) {
       camera.position.copy(hole).addScaledVector(dir, push.d * (0.008 / push.d) ** (s * s));
       camera.lookAt(at.copy(aim).lerp(hole, outCubic(Math.min(1, s * 2.5))));
     }
+    // reveal() projects through the camera before render() would refresh it: without this the cut-out trails the
+    // hole by a frame, which shows as a second hole mid-dive (worst at phone frame rates).
+    camera.updateMatrixWorld();
     return d;
   };
 
