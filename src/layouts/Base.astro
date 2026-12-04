@@ -1,4 +1,5 @@
 ---
+import '../styles/fonts.css';
 import Terminus from '../components/Terminus.astro';
 import { site } from '../site';
 // published: set for a writing post, so link previews treat it as an article.
@@ -74,12 +75,8 @@ const external = (href: string) => !href.startsWith('mailto:');
     <meta name="twitter:image" content={image} />
     <script type="application/ld+json" set:html={JSON.stringify(person)} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500&family=Fira+Code:wght@400;500&family=Fira+Sans:ital,wght@0,400;0,500;1,400&family=Inter+Tight:wght@600&family=Limelight&family=Lora:wght@400;600&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400&family=Special+Elite&display=swap"
-    />
+    <link rel="preload" href="/fonts/fira-sans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/literata-normal-400-700-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline>
       // Set the theme before paint so there is no flash.
       try {
