@@ -1,5 +1,5 @@
 ---
-// The home page's opening, in 3D (src/ticket3d.ts): a railway ticket floats in over a blank page, a steel punch
+// The home page's opening, in 3D (src/ticket3d.ts): a railway ticket floats in before a railway landscape, a steel punch
 // bites its stub, and the camera dives through the hole into the page, whose header and first lines then rise
 // into place. On every load, never under reduced motion. three.js is fetched only when the intro is due. If it
 // can't run (no WebGL, or too slow to arrive) the page simply opens; whatever happens, it is open by 3 seconds.
@@ -18,17 +18,35 @@
 </script>
 
 <div class="ticket3d" aria-hidden="true">
-  <div class="desk">
-    <p class="head"><span>B<i>.</i>C<i>.</i>A<i>.</i> Railway</span><span>Booking office · Window 2</span></p>
-    <svg class="stamp" viewBox="0 0 120 120">
-      <defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
-      <circle cx="60" cy="60" r="56" /><circle cx="60" cy="60" r="34" />
-      <text><textPath href="#ring">B.C.A. RAILWAY ✦ BOOKING OFFICE ✦</textPath></text>
-      <text class="paid" x="60" y="67">PAID</text>
-    </svg>
-    <p class="dep"><span>Dep. 07:15 Anywhere</span><span>Bill arr. 07:16</span></p>
-    <div class="track"></div>
-  </div>
+  <svg class="land" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sky-0" /><stop offset="0.61" class="sky-1" /></linearGradient>
+      <radialGradient id="glow"><stop offset="0" class="glow" /><stop offset="1" class="glow" style="stop-opacity: 0" /></radialGradient>
+      <linearGradient id="haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="sky-1" /><stop offset="1" class="sky-1" stop-opacity="0" /></linearGradient>
+    </defs>
+    <rect width="1600" height="1000" fill="url(#sky)" />
+    <circle cx="1030" cy="560" r="330" fill="url(#glow)" />
+    <circle class="sun" cx="1030" cy="560" r="96" />
+    <path class="hill far" d="M0 610V588C140 566 260 580 380 572S640 592 760 584S1000 558 1150 570S1440 590 1600 576V610Z"/>
+    <path class="hill near" d="M0 610V602C180 584 330 604 520 596S840 608 1020 598S1380 582 1600 600V610Z"/>
+    <rect class="ground" y="610" width="1600" height="390"/>
+    <path class="bed" d="M800 610L1220 1000H380Z"/>
+    <path class="steel" d="M500 1000h600v15h-600ZM606.5 861.6h387.1v9.7h-387.1ZM657.1 795.7h285.7v7.1h-285.7ZM686.8 757.2h226.4v5.7h-226.4ZM706.2 731.9h187.5v4.7h-187.5ZM720 714h160v4h-160ZM730.2 700.7h139.5v3.5h-139.5ZM738.1 690.4h123.7v3.1h-123.7ZM744.4 682.2h111.1v2.8h-111.1ZM749.6 675.5h100.8v2.5h-100.8ZM753.8 670h92.3v2.3h-92.3ZM757.4 665.3h85.1v2.1h-85.1ZM760.5 661.3h78.9v2h-78.9ZM763.2 657.9h73.6v1.8h-73.6ZM765.5 654.8h69v1.7h-69ZM767.6 652.2h64.9v1.6h-64.9ZM769.4 649.8h61.2v1.5h-61.2ZM771 647.7h58v1.4h-58ZM772.5 645.8h55v1.4h-55ZM773.8 644.1h52.4v1.3h-52.4ZM775 642.5h50v1.2h-50ZM776.1 641.1h47.8v1.2h-47.8ZM777.1 639.8h45.8v1.1h-45.8ZM778 638.6h44v1.1h-44ZM778.9 637.5h42.3v1.1h-42.3ZM779.7 636.4h40.7v1h-40.7ZM780.4 635.5h39.2v1h-39.2ZM781.1 634.6h37.9v0.9h-37.9ZM781.7 633.8h36.6v0.9h-36.6ZM782.3 633h35.4v0.9h-35.4ZM782.9 632.3h34.3v0.9h-34.3ZM783.4 631.6h33.2v0.8h-33.2ZM783.9 631h32.3v0.8h-32.3ZM784.3 630.4h31.3v0.8h-31.3ZM784.8 629.8h30.5v0.8h-30.5ZM785.2 629.3h29.6v0.7h-29.6ZM785.6 628.8h28.8v0.7h-28.8ZM785.9 628.3h28.1v0.7h-28.1ZM786.3 627.8h27.4v0.7h-27.4ZM786.6 627.4h26.7v0.7h-26.7ZM787 627h26.1v0.7h-26.1ZM787.3 626.6h25.5v0.6h-25.5ZM787.6 626.2h24.9v0.6h-24.9ZM787.8 625.8h24.3v0.6h-24.3ZM788.1 625.5h23.8v0.6h-23.8ZM788.3 625.1h23.3v0.6h-23.3ZM788.6 624.8h22.8v0.6h-22.8ZM788.8 624.5h22.3v0.6h-22.3ZM789.1 624.2h21.9v0.5h-21.9ZM789.3 624h21.5v0.5h-21.5ZM789.5 623.7h21.1v0.5h-21.1ZM789.7 623.4h20.7v0.5h-20.7ZM789.9 623.2h20.3v0.5h-20.3Z"/>
+    <path class="steel" d="M799.8 610L570 1000h-7Z"/>
+    <path class="steel" d="M800.2 610L1030 1000h7Z"/>
+    <path class="pole" d="M1595 1097.5V510h10V1097.5Z M1557.5 527.5h85v5h-85Z"/>
+    <path class="pole" d="M1174.1 839.4V562.9h4.7V839.4Z M1156.5 571.2h40v2.4h-40Z"/>
+    <path class="pole" d="M1044.6 760V579.2h3.1V760Z M1033.1 584.6h26.2v1.5h-26.2Z"/>
+    <path class="pole" d="M981.7 721.4V587.1h2.3V721.4Z M973.1 591.1h19.4v1.1h-19.4Z"/>
+    <path class="pole" d="M944.5 698.6V591.8h1.8V698.6Z M937.7 595h15.5v0.9h-15.5Z"/>
+    <path class="pole" d="M920 683.6V594.9h1.5V683.6Z M914.3 597.5h12.8v0.8h-12.8Z"/>
+    <path class="pole" d="M902.6 672.9V597.1h1.3V672.9Z M897.7 599.4h11v0.6h-11Z"/>
+    <path class="pole" d="M889.6 664.9V598.7h1.1V664.9Z M885.4 600.7h9.6v0.6h-9.6Z"/>
+    <path class="pole" d="M879.5 658.8V600h1V658.8Z M875.8 601.8h8.5v0.5h-8.5Z"/>
+    <path class="wire" d="M1567.5 528.8Q1364.3 587.8 1161.2 571.8Q1098.7 596 1036.2 585Q1005.8 599.8 975.4 591.4Q957.5 601.9 939.5 595.2Q927.7 603.3 915.8 597.7Q907.4 604.3 899 599.5Q892.8 605 886.5 600.8Q881.6 605.6 876.8 601.9"/>
+    <path class="wire" d="M1632.5 528.8Q1412.1 587.8 1191.8 571.8Q1124 596 1056.2 585Q1023.2 599.8 990.3 591.4Q970.8 601.9 951.4 595.2Q938.5 603.3 925.7 597.7Q916.5 604.3 907.4 599.5Q900.6 605 893.8 600.8Q888.5 605.6 883.2 601.9"/>
+    <rect y="600" width="1600" height="170" fill="url(#haze)" />
+  </svg>
   <canvas></canvas>
 </div>
 
@@ -41,28 +59,28 @@
 <style>
   .ticket3d { display: none; }
   :global(html.stamping) .ticket3d { display: block; position: fixed; inset: 0; z-index: 90; pointer-events: none; background: var(--bg); }
-  /* The desk: a halftone screen in the page's ink, as on the night mail picture, thinning to bare paper where the
-     ticket sits. Pure CSS, nothing to download. */
-  .ticket3d::before {
-    content: ''; position: absolute; inset: 0;
-    background: radial-gradient(circle, color-mix(in srgb, var(--ink) 16%, transparent) 1.3px, transparent 1.8px) 50% 50% / 8px 8px;
-    mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 30%, #000 100%);
+  /* Behind the ticket, a railway running away to the horizon under a low sun (a moon on a dark page): a backdrop
+     in faint page colours, so the ticket stands out against it the way a paper model does against a sky. One inline
+     SVG, nothing to download. */
+  .ticket3d {
+    --sky-0: var(--bg); --sky-1: #f0e3c6; --sun: #f7dfaf; --hill-far: #e6dac0; --hill-near: #ddd0b3;
+    --ground: #ece3cf; --bed: #e2d7bf; --line: color-mix(in srgb, var(--ink) 22%, transparent);
   }
-  /* Around the edges, the booking office counter the ticket is sold over: a ruled border like the ticket's, the
-     office's name, a rubber stamp, the departure line and a length of track. Ink on paper, in the page's colours. */
-  .desk { position: absolute; inset: 14px; border: 1.5px solid var(--muted); box-shadow: inset 0 0 0 4px var(--bg), inset 0 0 0 5px var(--muted); color: var(--muted); opacity: 0.55; }
-  .desk p { position: absolute; left: 22px; right: 22px; display: flex; justify-content: space-between; gap: 12px; margin: 0; font: 500 11px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; }
-  .head { top: 22px; }
-  .head span:first-child { font: 17px/1 var(--deco); letter-spacing: 0.04em; color: var(--ink); }
-  .head i { font-style: normal; color: var(--accent); }
-  .dep { bottom: 52px; }
-  .track { position: absolute; left: 22px; right: 22px; bottom: 22px; height: 16px;
-    background: linear-gradient(var(--muted) 0 0) 0 3px / 100% 2px no-repeat, linear-gradient(var(--muted) 0 0) 0 11px / 100% 2px no-repeat,
-      repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 18px); }
-  .stamp { position: absolute; top: 12%; left: 7%; width: clamp(96px, 16vmin, 150px); transform: rotate(-14deg); fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: 0.7; }
-  .stamp text { fill: var(--accent); stroke: none; font: 9.5px var(--mono); letter-spacing: 0.12em; }
-  .stamp .paid { font: 22px var(--deco); letter-spacing: 0.06em; text-anchor: middle; }
-  @media (max-width: 560px) { .head span:last-child, .dep span:last-child { display: none; } }
+  :global([data-theme='dark']) .ticket3d {
+    --sky-0: var(--bg); --sky-1: #2a251b; --sun: #3d3628; --hill-far: #221f18; --hill-near: #1e1b15;
+    --ground: #1b1914; --bed: #211e17; --line: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .land { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sky-0 { stop-color: var(--sky-0); }
+  .sky-1 { stop-color: var(--sky-1); }
+  .glow { stop-color: var(--sun); stop-opacity: 0.55; }
+  .sun { fill: var(--sun); }
+  .hill.far { fill: var(--hill-far); }
+  .hill.near { fill: var(--hill-near); }
+  .ground { fill: var(--ground); }
+  .bed { fill: var(--bed); }
+  .steel, .pole { fill: var(--line); }
+  .wire { fill: none; stroke: var(--line); stroke-width: 1.2; }
   canvas { position: relative; display: block; width: 100%; height: 100%; }
   /* The header and the page's first lines wait, then rise into place one after another once the camera is
      through the hole. */

@@ -1,23 +1,23 @@
 // The home page's opening in 3D. A railway ticket on buff card stock floats in over the page, lit by a low light
 // from the left so its fibre and the pressed-in letterpress show. A conductor's steel punch slides in and bites
-// the stub, the punched-out dot drops to the desk, then the camera dives through the hole and the page is on the
+// the stub, the punched-out dot tumbles away, then the camera dives through the hole and the page is on the
 // other side. About 2.6 seconds once three.js is here. TicketIntro.astro loads this only when the intro is due,
 // and everything in it is thrown away when it ends.
 import {
-  CanvasTexture, CylinderGeometry, DirectionalLight, Euler, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene,
-  ShadowMaterial, Shape, SRGBColorSpace, Vector3, WebGLRenderer,
+  CanvasTexture, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial,
+  NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
+  Shape, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// The printed ticket keeps its own colours in both themes: it is a thing on the desk, not part of the page.
+// The printed ticket keeps its own colours in both themes: it is a thing in front of the page, not part of it.
 const PAPER = '#e4cf9f', INK = '#2a2620', RED = '#9e2b25';
 const W = 2.28, H = 1.2, T = 0.02; // a 57 × 30 mm card in scene units, a little thick so its edge catches the light
 const STUB = 0.56, NOTCH = 0.045, R = 0.055; // stub width, perforation notches, the punched hole
 const HX = W / 2 - STUB / 2, HY = H / 2 - 0.25; // where the hole goes, on the stub
 const PX = 2048 / W; // print pixels per scene unit
-const LIFT = 0.28; // the ticket's height over the desk
+const LIFT = 0.28; // the ticket's height over the ground plane the camera aims at
 // A slight bow along its length, as a ticket that has been in a pocket: height and slope at x.
 const bow = (x: number) => 0.03 * ((2 * x) / W) ** 2;
 const slope = (x: number) => (0.24 * x) / (W * W);
@@ -236,12 +236,6 @@ export async function play(box: HTMLElement, done: () => void) {
   sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
   scene.add(sun, sun.target);
 
-  // The desk is the page itself: only the shadows on it are drawn, darker on a dark page.
-  const bg = getComputedStyle(box).backgroundColor.match(/\d+/g)?.slice(0, 3).map(Number) ?? [255, 255, 255];
-  const desk = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ opacity: bg[0] + bg[1] + bg[2] < 384 ? 0.55 : 0.2 }));
-  desk.receiveShadow = true;
-  scene.add(desk);
-
   const paper = new MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.6, roughness: 0.82, envMapIntensity: 0.55 });
   const edge = new MeshStandardMaterial({ color: '#cdb787', roughness: 0.95, envMapIntensity: 0.55 });
   const { geo, dot } = card();
@@ -249,11 +243,7 @@ export async function play(box: HTMLElement, done: () => void) {
   body.castShadow = body.receiveShadow = chad.castShadow = true;
   chad.position.set(HX, HY, bow(HX));
   chad.rotation.y = -Math.atan(slope(HX));
-  // The hole stays shut to the light, so the ticket's shadow on the page doesn't get a bright second hole: an
-  // unseen copy of the dot that only casts a shadow.
-  const plug = new Mesh(dot, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  plug.position.copy(chad.position); plug.rotation.copy(chad.rotation); plug.castShadow = true;
-  ticket.add(body, chad, plug);
+  ticket.add(body, chad);
   scene.add(ticket);
 
   const steel = new MeshStandardMaterial({ color: '#a9afb7', metalness: 1, roughness: 0.24 });
@@ -281,7 +271,7 @@ export async function play(box: HTMLElement, done: () => void) {
 
   const hole = new Vector3(), normal = new Vector3(), ax = new Vector3(), ay = new Vector3(), from = new Vector3(), q = new Quaternion();
   const at = new Vector3(), dir = new Vector3(), c = new Vector3(), e = new Vector3();
-  let fall: { v: Vector3; w: Vector3; flat: Quaternion | null } | null = null;
+  let fall: { v: Vector3; w: Vector3 } | null = null;
   let push: { d: number; from: Vector3 } | null = null, opened = false, frame = 0;
 
   const pose = (t: number, dt: number) => {
@@ -304,23 +294,16 @@ export async function play(box: HTMLElement, done: () => void) {
     normal.set(Math.sin(-Math.atan(slope(HX))), 0, Math.cos(-Math.atan(slope(HX)))).applyQuaternion(q);
     ax.set(1, 0, 0).applyQuaternion(q); ay.set(0, 1, 0).applyQuaternion(q);
 
-    // The dot: knocked out of the back of the card and off to the right, it tumbles down to the desk, bounces
-    // once or twice and lies flat.
+    // The dot: knocked out of the back of the card and off to the right, it tumbles away and down out of sight.
     if (t >= BITE && !fall) {
       scene.attach(chad);
-      fall = { v: normal.clone().multiplyScalar(-0.5).add(new Vector3(1.3, -0.35, 0)), w: new Vector3(9, 4, 2), flat: null };
+      fall = { v: normal.clone().multiplyScalar(-0.5).add(new Vector3(1.3, -0.35, 0)), w: new Vector3(9, 4, 2) };
     }
     if (fall) {
       fall.v.z -= 6 * dt;
       chad.position.addScaledVector(fall.v, dt);
       const spin = fall.w.length();
       if (spin > 0.01) chad.quaternion.premultiply(new Quaternion().setFromAxisAngle(dir.copy(fall.w).normalize(), spin * dt));
-      if (chad.position.z < T / 2 + 0.002) {
-        chad.position.z = T / 2 + 0.002;
-        if (fall.v.z < 0) { fall.v.z *= -0.28; fall.v.x *= 0.55; fall.v.y *= 0.55; fall.w.multiplyScalar(0.4); }
-        fall.flat ??= new Quaternion().setFromEuler(new Euler(0, 0, Math.random() * Math.PI));
-      }
-      if (fall.flat) { chad.quaternion.slerp(fall.flat, 1 - Math.exp(-dt * 10)); fall.w.multiplyScalar(Math.exp(-dt * 6)); }
     }
 
     // The camera: a slow drift in, then a dive at the hole that swings round to meet it square on.
