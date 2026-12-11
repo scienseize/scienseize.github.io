@@ -147,14 +147,14 @@ function print(g: CanvasRenderingContext2D, ink: string, red: string, day: strin
   for (let y = 70; y < h - 60; y += 26) { g.beginPath(); g.arc(perf, y, 5, 0, Math.PI * 2); g.fill(); }
 }
 
-// 1024px desktop & mobile: ticket max CSS width is 620px (<= 930px @ 1.5x DPR), so 1024px is native-sharp
-// while cutting startup Canvas2D painting & VRAM uploads by >65%.
+// 1536px on both desktop and mobile keeps fine print razor-sharp even as the camera plunges through the stub,
+// while mipmapping keeps per-frame GPU texture-fetch cost identical.
 function faces(day: string, mobile: boolean) {
-  const texW = mobile ? 1024 : 1280;
+  const texW = 1536;
   const scale = texW / 2048;
   const w = texW, h = Math.round((H / W) * texW);
   const logW = W * REF_PX, logH = H * REF_PX, perf = (W - STUB) * REF_PX;
-  const tileS = mobile ? 192 : 224;
+  const tileS = mobile ? 224 : 256;
 
   const face = sheet(w, h), g = face.getContext('2d')!;
   g.scale(scale, scale);
@@ -339,25 +339,35 @@ async function svgToImage(
   return img;
 }
 
-// Bake Station, Guichet Wall, and Guichet Shutter once into crisp sRGB CanvasTextures (with live @font-face text).
+// Bake Station (viewport-cropped on portrait so 100% of texture pixels go to the visible slice),
+// Guichet Wall, and Guichet Shutter once into crisp Retina sRGB CanvasTextures with live @font-face text.
 async function bakeBackdropTextures(
   box: HTMLElement,
-  mobile: boolean,
-  portrait: boolean,
+  vw: number,
+  vh: number,
   aniso: number,
 ) {
   const stSvg = box.querySelector<SVGSVGElement>('svg.st');
   const gSvg = box.querySelector<SVGSVGElement>('#guichet-svg');
   if (!stSvg || !gSvg) return null;
 
-  const stW = mobile ? 1440 : 1600, stH = mobile ? 900 : 1000;
+  const portrait = vh > vw;
+  const stVb: [number, number, number, number] = portrait
+    ? (() => {
+        const vbW = Math.min(1600, Math.max(660, Math.ceil(1000 * (vw / Math.max(1, vh)) * 1.38)));
+        return [(1600 - vbW) / 2, 0, vbW, 1000];
+      })()
+    : [0, 0, 1600, 1000];
+  const stH = portrait ? 1920 : 1280;
+  const stW = Math.round((stVb[2] / stVb[3]) * stH);
+
   const gVb: [number, number, number, number] = portrait ? [410, -240, 780, 1480] : [0, 0, 1600, 1000];
-  const gScale = mobile ? (portrait ? 1.2 : 1.0) : (portrait ? 1.25 : 1.28);
+  const gScale = portrait ? 1.65 : 1.35;
   const gW = Math.round(gVb[2] * gScale), gH = Math.round(gVb[3] * gScale);
-  const shW = mobile ? 768 : 1160, shH = Math.round((298 / 580) * shW);
+  const shW = 1280, shH = Math.round((298 / 580) * shW);
 
   const [stImg, gImg, shImg] = await Promise.all([
-    svgToImage(stSvg, [0, 0, 1600, 1000], stW, stH, new Set()),
+    svgToImage(stSvg, stVb, stW, stH, new Set()),
     svgToImage(gSvg, gVb, gW, gH, new Set(['guichet-shutter'])),
     svgToImage(gSvg, [510, 438, 580, 298], shW, shH, new Set(), new Set(['guichet-shutter'])),
   ]);
@@ -375,7 +385,8 @@ async function bakeBackdropTextures(
   const stCanvas = sheet(stW, stH), stCtx = stCanvas.getContext('2d')!;
   stCtx.drawImage(stImg, 0, 0, stW, stH);
   stCtx.save();
-  stCtx.scale(stW / 1600, stH / 1000);
+  stCtx.scale(stW / stVb[2], stH / stVb[3]);
+  stCtx.translate(-stVb[0], -stVb[1]);
   stCtx.font = '22px Limelight';
   fillTracked(stCtx, [['PLATFORM 1', signTxt]], 879, 215, 2.2);
   stCtx.restore();
@@ -410,21 +421,22 @@ async function bakeBackdropTextures(
   shCtx.fillText('Built end to end, then taken apart.', 800, 644);
   shCtx.restore();
 
-  const makeTex = (c: HTMLCanvasElement, mipmap: boolean) => {
+  const makeTex = (c: HTMLCanvasElement) => {
     const t = new CanvasTexture(c);
     t.colorSpace = NoColorSpace; // Raw sRGB sampled directly in un-tonemapped backdrop shader -> bit-identical to CSS SVG.
     t.wrapS = t.wrapT = ClampToEdgeWrapping;
-    t.generateMipmaps = mipmap;
-    t.minFilter = mipmap ? LinearMipmapLinearFilter : LinearFilter;
+    t.generateMipmaps = true;
+    t.minFilter = LinearMipmapLinearFilter;
     t.magFilter = LinearFilter;
     t.anisotropy = aniso;
     return t;
   };
 
   return {
-    stationTex: makeTex(stCanvas, true),
-    guichetTex: makeTex(gCanvas, true),
-    shutterTex: makeTex(shCanvas, false),
+    stationTex: makeTex(stCanvas),
+    guichetTex: makeTex(gCanvas),
+    shutterTex: makeTex(shCanvas),
+    stationVb: new Vector4(...stVb),
     guichetVb: new Vector4(...gVb),
   };
 }
@@ -462,33 +474,33 @@ function bend(geo: ExtrudeGeometry) {
   return geo;
 }
 
-function card(mobile: boolean) {
+function card() {
   const extrude = {
     depth: T - BEVEL * 2,
     bevelEnabled: true,
     bevelThickness: BEVEL,
     bevelSize: BEVEL,
-    bevelSegments: mobile ? 1 : 2,
-    curveSegments: mobile ? 16 : 22,
+    bevelSegments: 2,
+    curveSegments: 22,
   };
-  const intact = bend(new ExtrudeGeometry(outline(false, mobile), extrude));
-  const punched = bend(new ExtrudeGeometry(outline(true, mobile), extrude));
+  const intact = bend(new ExtrudeGeometry(outline(false, false), extrude));
+  const punched = bend(new ExtrudeGeometry(outline(true, false), extrude));
   const dot = new ExtrudeGeometry(new Shape().absarc(HX, HY, R - BEVEL, 0, Math.PI * 2, false), extrude);
   dot.translate(-HX, -HY, -(T - BEVEL * 2) / 2);
   return { intact, punched, dot };
 }
 
-function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass: MeshStandardMaterial, mobile: boolean) {
+function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass: MeshStandardMaterial) {
   const s = new Shape();
   s.moveTo(0.12, 0); s.absarc(0, 0, 0.12, 0, Math.PI, true);
   for (const [x, y] of [[-0.07, 0.4], [-0.112, HINGE - 0.055], [-0.112, HINGE + 0.055], [-0.065, HINGE + 0.3], [-0.055, 2.5]]) s.lineTo(x, y);
   s.absarc(0, 2.5, 0.055, Math.PI, 0, true);
   for (const [x, y] of [[0.065, HINGE + 0.3], [0.112, HINGE + 0.055], [0.112, HINGE - 0.055], [0.07, 0.4]]) s.lineTo(x, y);
-  const seg = mobile ? 16 : 22;
+  const seg = 22;
   const forged = new ExtrudeGeometry(s, { depth: 0.05, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: seg });
   forged.translate(0, -HINGE, -0.025);
   const punch = new Group();
-  const sleeveGeo = new RoundedBoxGeometry(0.16, 1.0, 0.1, mobile ? 2 : 3, 0.045);
+  const sleeveGeo = new RoundedBoxGeometry(0.16, 1.0, 0.1, 3, 0.045);
   const ferruleGeo = new CylinderGeometry(0.068, 0.074, 0.07, seg);
   const arm = (side: 1 | -1) => {
     const a = new Group();
@@ -550,6 +562,7 @@ const BACKDROP_FRAG = `
   uniform sampler2D uGuichet;
   uniform sampler2D uShutter;
   uniform vec2 uRes;
+  uniform vec4 uStationVb;
   uniform vec4 uGuichetVb;
   uniform vec3 uBgColor;
   uniform float uStageScale;
@@ -581,9 +594,12 @@ const BACKDROP_FRAG = `
 
     float screenAspect = uRes.x / max(1.0, uRes.y);
 
-    // 1. Station platform with GPU-driven parallax & zoom (zero SVG re-rasterization).
+    // 1. Station platform with GPU-driven parallax & zoom (cropped to visible portrait slice on phones for native Retina sharpness).
     vec2 stScreenUv = (vUv - 0.5 - vec2(uStagePan.x, -uStagePan.y)) / (1.08 * uStageScale) + 0.5;
-    vec2 stUv = clamp(coverUV(stScreenUv, screenAspect, 1.6), 0.0, 1.0);
+    vec2 fullStUv = coverUV(stScreenUv, screenAspect, 1.6);
+    float sx = fullStUv.x * 1600.0;
+    float sySt = (1.0 - fullStUv.y) * 1000.0;
+    vec2 stUv = clamp(vec2((sx - uStationVb.x) / uStationVb.z, 1.0 - (sySt - uStationVb.y) / uStationVb.w), 0.0, 1.0);
     vec3 col = texture2D(uStation, stUv).rgb;
 
     // 2. Soft screen-space vignette matching .st-vignette.
@@ -642,12 +658,13 @@ export async function play(
   } catch {
     return onFinish();
   }
-  renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.75, devicePixelRatio || 1));
+  // Full Retina DPR (up to 2.25x on 3x phones, 2x on desktop) stays locked at 60/120 fps because the
+  // single-pass shader + shadowless HDR studio IBL draws only 2 backdrop triangles + 1 ticket mesh.
+  renderer.setPixelRatio(Math.min(mobile ? 2.25 : 2, devicePixelRatio || 1));
   renderer.setClearAlpha(0);
   renderer.autoClear = false;
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = dark ? 0.96 : 1.04;
-  // Single-pass lighting with HDR studio IBL + bumpMap keeps both desktop & mobile locked to 60/120 fps.
   renderer.shadowMap.enabled = false;
 
   await Promise.race([
@@ -655,11 +672,12 @@ export async function play(
     new Promise((r) => setTimeout(r, 850)),
   ]).catch(() => {});
 
-  const aniso = Math.min(mobile ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
-  const portrait = (box.clientHeight || innerHeight) > (box.clientWidth || innerWidth);
+  const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const initW = box.clientWidth || innerWidth;
+  const initH = box.clientHeight || innerHeight;
 
   // Kick off async SVG-to-image decode in parallel with synchronous ticket face painting & scene build.
-  const backdropPromise = bakeBackdropTextures(box, mobile, portrait, aniso).catch(() => null);
+  const backdropPromise = bakeBackdropTextures(box, initW, initH, aniso).catch(() => null);
 
   const day = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Manila', day: '2-digit', month: 'short', year: '2-digit',
@@ -692,7 +710,7 @@ export async function play(
   });
   const edge = new MeshStandardMaterial({ color: '#cbb483', roughness: 0.94, envMapIntensity: 0.48 });
 
-  const { intact, punched, dot } = card(mobile);
+  const { intact, punched, dot } = card();
   const ticket = new Group();
   const bodyIntact = new Mesh(intact, [paper, edge]);
   const bodyPunched = new Mesh(punched, [paper, edge]);
@@ -718,7 +736,7 @@ export async function play(
   const steel = new MeshStandardMaterial({ color: '#b4bac4', metalness: 1, roughness: 0.22, envMapIntensity: 1.2 });
   const grip = new MeshStandardMaterial({ color: '#38261e', roughness: 0.52 });
   const brass = new MeshStandardMaterial({ color: '#c8a05b', metalness: 1, roughness: 0.28, envMapIntensity: 1.15 });
-  const { punch, upper, lower } = nippers(steel, grip, brass, mobile);
+  const { punch, upper, lower } = nippers(steel, grip, brass);
   const ANGLE = -0.6;
   punch.rotation.set(0, -Math.atan(slope(HX)), ANGLE);
   ticket.add(punch);
@@ -750,6 +768,7 @@ export async function play(
         uGuichet: { value: baked.guichetTex },
         uShutter: { value: baked.shutterTex },
         uRes: { value: new Vector2(vw, vh) },
+        uStationVb: { value: baked.stationVb },
         uGuichetVb: { value: baked.guichetVb },
         uBgColor: { value: parseBgRgb(bgCss, dark) },
         uStageScale: { value: 1.07 },
