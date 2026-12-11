@@ -148,7 +148,12 @@ const external = (href: string) => !href.startsWith('mailto:');
       // With reduced motion, scroll tracks the wheel 1:1.
       import Lenis from 'lenis';
       import 'lenis/dist/lenis.css';
-      new Lenis({ autoRaf: true, autoToggle: true, allowNestedScroll: true, prevent: (node) => node.nodeName === 'DIALOG' });
+      const lenis = new Lenis({ autoRaf: true, autoToggle: true, allowNestedScroll: true, prevent: (node) => node.nodeName === 'DIALOG' });
+      // Hold smooth scroll while the home intro is covering the page, then release cleanly when it opens.
+      if (document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened')) {
+        lenis.stop();
+        window.addEventListener('bca:intro-open', () => lenis.start(), { once: true });
+      }
     </script>
     <script is:inline>
       // Footer clock: the local time where I am, updated every second.

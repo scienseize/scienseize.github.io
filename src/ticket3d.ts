@@ -1,64 +1,123 @@
-// The home page's opening in 3D. A railway ticket on buff card stock floats in over the page, lit by a low light
-// from the left so its fibre and the pressed-in letterpress show. A conductor's steel punch slides in and bites
-// the stub, the punched-out dot tumbles away, then the camera dives through the hole and the page is on the
-// other side. About 2.6 seconds once three.js is here. TicketIntro.astro loads this only when the intro is due,
-// and everything in it is thrown away when it ends.
+// The home page's opening in 3D, driven by a single synchronized RAF clock so every layer moves as one:
+// an Art Deco brass booking-office shutter (Guichet No. 1) lifts to unveil a richly colored Heritage Express
+// station platform, the arched window sweeps past you as a micro-beveled railway ticket slides into poise,
+// a forged steel conductor's punch bites the stub (with sunlit paper motes and an intact-to-punched swap so
+// no seam shows beforehand), and the camera dives along a C²-continuous arc through the hole into the page.
 import {
-  CanvasTexture, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial,
-  NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PMREMGenerator, Quaternion, Scene,
-  Shape, SRGBColorSpace, Vector3, WebGLRenderer,
+  CanvasTexture, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, HemisphereLight, Mesh,
+  MeshStandardMaterial, NeutralToneMapping, Path, PCFShadowMap, PerspectiveCamera, PMREMGenerator,
+  Quaternion, Scene, Shape, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// The printed ticket keeps its own colours in both themes: it is a thing in front of the page, not part of it.
-const PAPER = '#e4cf9f', INK = '#2a2620', RED = '#9e2b25';
-const W = 2.28, H = 1.2, T = 0.02; // a 57 × 30 mm card in scene units, a little thick so its edge catches the light
-const STUB = 0.56, NOTCH = 0.045, R = 0.055; // stub width, perforation notches, the punched hole
-const HX = W / 2 - STUB / 2, HY = H / 2 - 0.25; // where the hole goes, on the stub
-const PX = 2048 / W; // print pixels per scene unit
-const LIFT = 0.28; // the ticket's height over the ground plane the camera aims at
-// A slight bow along its length, as a ticket that has been in a pocket: height and slope at x.
+// Printed Edmondson ticket palette — stays true card stock in both themes, lit differently by day and night.
+const PAPER = '#e5d0a1', INK = '#26221c', RED = '#9e2b25';
+const W = 2.28, H = 1.2, T = 0.022, BEVEL = 0.0022;
+const STUB = 0.56, NOTCH = 0.045, R = 0.056;
+const HX = W / 2 - STUB / 2, HY = H / 2 - 0.25;
+const PX = 2048 / W;
+const LIFT = 0.28;
+
+// Gentle pocket bow along the ticket's length: height and slope at x.
 const bow = (x: number) => 0.03 * ((2 * x) / W) ** 2;
 const slope = (x: number) => (0.24 * x) / (W * W);
-// The punch's hinge, along it from the pin; the jaws' inner faces sit just clear of the card when shut.
+
+// Nipper punch geometry tuning.
 const HINGE = 0.72, GAP = T / 2 + 0.004;
-// Timeline, in seconds.
-const PUNCH_IN = 0.6, BITE = 1.2, PUSH = 1.65, PUSH_FOR = 0.95;
+
+// Synchronized multi-act timeline (seconds).
+const SHUTTER_AT = 0.16, SHUTTER_FOR = 0.78;
+const WINDOW_AT = 0.66, WINDOW_FOR = 0.88;
+const TICKET_AT = 0.96, TICKET_FOR = 0.96;
+const PUNCH_IN = 1.74, BITE = 2.30;
+const PUSH = 2.46, PUSH_FOR = 1.04;
+
 const FONTS = ['150px Limelight', '60px "Special Elite"', '500 36px "Fira Code"'];
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const span = (t: number, from: number, length: number) => clamp01((t - from) / length);
+const span = (t: number, from: number, len: number) => clamp01((t - from) / len);
 const outCubic = (p: number) => 1 - (1 - p) ** 3;
-const inCubic = (p: number) => p ** 3;
-const inOut = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
-const outBack = (p: number) => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
+const outQuart = (p: number) => 1 - (1 - p) ** 4;
+const outQuint = (p: number) => 1 - (1 - p) ** 5;
+const inQuart = (p: number) => p ** 4;
+const inOutQuad = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+const inOutCubic = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
+const inOutQuart = (p: number) => (p < 0.5 ? 8 * p ** 4 : 1 - (-2 * p + 2) ** 4 / 2);
+const inOutExpo = (p: number) =>
+  p <= 0 ? 0 : p >= 1 ? 1 : p < 0.5 ? Math.pow(2, 20 * p - 10) / 2 : (2 - Math.pow(2, -20 * p + 10)) / 2;
 
 const sheet = (w: number, h: number) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
-// Short curved strokes, the fibres in the card.
-function fibres(g: CanvasRenderingContext2D, w: number, h: number, n: number, light: string, dark: string) {
-  g.lineWidth = 1.4;
-  for (let i = 0; i < n; i++) {
-    const x = Math.random() * w, y = Math.random() * h, a = Math.random() * Math.PI, l = 6 + Math.random() * 22;
-    g.strokeStyle = Math.random() < 0.5 ? light : dark;
-    g.beginPath(); g.moveTo(x, y);
-    g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (Math.random() - 0.5) * 8, y + Math.sin(a) * l * 0.5 + (Math.random() - 0.5) * 8, x + Math.cos(a) * l, y + Math.sin(a) * l);
-    g.stroke();
-  }
+// Deterministic PRNG so paper texture and dust motes stay consistent and fast.
+function mulberry(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
-// The printing. It runs twice: in ink on the face, and in grey on the height map, where the ink is pressed in.
+// Fast seamless cotton-paper & fibre tile (tiled via createPattern instead of 40k main-thread draw calls).
+function paperTile(base: string, light: string, dark: string, fibreCount: number, speckCount: number, seed: number) {
+  const S = 256, c = sheet(S, S), g = c.getContext('2d')!, rand = mulberry(seed);
+  g.fillStyle = base;
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < speckCount; i++) {
+    g.fillStyle = rand() < 0.5 ? light : dark;
+    g.fillRect(rand() * S, rand() * S, 1 + rand() * 1.6, 1 + rand() * 1.6);
+  }
+  g.lineWidth = 1.1;
+  for (let i = 0; i < fibreCount; i++) {
+    const x = rand() * S, y = rand() * S, a = rand() * Math.PI * 2, l = 6 + rand() * 18;
+    const cx = x + Math.cos(a) * l * 0.5 + (rand() - 0.5) * 6;
+    const cy = y + Math.sin(a) * l * 0.5 + (rand() - 0.5) * 6;
+    const ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l;
+    g.strokeStyle = rand() < 0.5 ? light : dark;
+    // Wrap tile edges so no seam appears when tiled across the 2048px card face.
+    for (const ox of [-S, 0, S]) {
+      for (const oy of [-S, 0, S]) {
+        if (x + ox < -24 || x + ox > S + 24 || y + oy < -24 || y + oy > S + 24) continue;
+        g.beginPath();
+        g.moveTo(x + ox, y + oy);
+        g.quadraticCurveTo(cx + ox, cy + oy, ex + ox, ey + oy);
+        g.stroke();
+      }
+    }
+  }
+  return c;
+}
+
+// Small Art Deco corner diamond ornament, echoing the project sheet ornament.
+function diamond(g: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  g.beginPath();
+  g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy);
+  g.closePath();
+  g.fill();
+}
+
+// Letterpress printing pass: runs for the color face, the debossed bump map, and the satin ink roughness map.
 function print(g: CanvasRenderingContext2D, ink: string, red: string, day: string) {
   const w = W * PX, h = H * PX, perf = (W - STUB) * PX, mid = perf / 2, sx = perf + (STUB * PX) / 2;
   g.strokeStyle = g.fillStyle = ink;
-  g.lineWidth = 8; g.strokeRect(44, 44, perf - 100, h - 88); g.strokeRect(perf + 56, 44, w - perf - 100, h - 88);
-  g.lineWidth = 2.5; g.strokeRect(64, 64, perf - 140, h - 128); g.strokeRect(perf + 76, 64, w - perf - 140, h - 128);
+  g.lineWidth = 8;
+  g.strokeRect(44, 44, perf - 100, h - 88);
+  g.strokeRect(perf + 56, 44, w - perf - 100, h - 88);
+  g.lineWidth = 2.4;
+  g.strokeRect(64, 64, perf - 140, h - 128);
+  g.strokeRect(perf + 76, 64, w - perf - 140, h - 128);
 
-  // B.C.A. RAILWAY, the points in red, shrunk to fit if the face runs wide.
+  // Fine corner diamonds inside the main body border.
+  g.fillStyle = red;
+  for (const [cx, cy] of [[86, 86], [perf - 98, 86], [86, h - 86], [perf - 98, h - 86]]) diamond(g, cx, cy, 8);
+
+  // B.C.A. RAILWAY, oxblood periods, scaled to fit cleanly inside the rules.
   const parts: [string, string][] = [['B', ink], ['.', red], ['C', ink], ['.', red], ['A', ink], ['.', red], [' RAILWAY', ink]];
   g.font = '150px Limelight';
-  const full = g.measureText(parts.map((p) => p[0]).join('')).width, size = Math.min(150, (150 * (perf - 280)) / full);
+  const full = g.measureText(parts.map((p) => p[0]).join('')).width;
+  const size = Math.min(150, (150 * (perf - 280)) / full);
   g.font = `${size}px Limelight`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
   let x = mid - (full * size) / 150 / 2;
   for (const [s, c] of parts) { g.fillStyle = c; g.fillText(s, x, 270); x += g.measureText(s).width; }
@@ -66,7 +125,9 @@ function print(g: CanvasRenderingContext2D, ink: string, red: string, day: strin
   g.textAlign = 'center';
   g.fillStyle = red; g.font = '58px "Special Elite"'; g.fillText('— ADMIT ONE —', mid, 370);
   g.fillStyle = ink; g.fillRect(150, 420, perf - 300, 3);
-  g.font = '72px "Special Elite"'; g.textAlign = 'left';
+  g.fillStyle = red; diamond(g, mid, 421.5, 9);
+
+  g.fillStyle = ink; g.font = '72px "Special Elite"'; g.textAlign = 'left';
   g.fillText('FROM  ANYWHERE', 130, 580); g.fillText('TO    BILL', 130, 690);
   g.textAlign = 'right'; g.font = '60px "Special Elite"';
   g.fillText('FIRST CLASS', perf - 130, 580);
@@ -78,48 +139,65 @@ function print(g: CanvasRenderingContext2D, ink: string, red: string, day: strin
   g.font = '52px "Special Elite"'; g.fillText('GOOD FOR', sx, 590); g.fillText('ONE VISIT', sx, 660);
   g.fillStyle = red; g.font = '44px "Special Elite"'; g.fillText('No 2607', sx, 790);
   g.fillStyle = ink; g.font = '500 36px "Fira Code"'; g.fillText(day, sx, h - 120);
-  // The perforation between body and stub.
-  for (let y = 70; y < h - 60; y += 26) { g.beginPath(); g.arc(perf, y, 5, 0, 7); g.fill(); }
+
+  // Punched perforation line between body and stub.
+  for (let y = 70; y < h - 60; y += 26) { g.beginPath(); g.arc(perf, y, 5, 0, Math.PI * 2); g.fill(); }
 }
 
 function faces(day: string) {
   const w = Math.round(W * PX), h = Math.round(H * PX), perf = (W - STUB) * PX;
-  // The face: buff card, fibres, a little browning toward the edges, fine wavy security lines behind the
-  // print, the print, then wear: specks of bare paper where the ink didn't take.
+
+  // Color map: tiled cotton pasteboard, warm deckle aging toward edges, guilloché security waves, letterpress print, light wear.
   const face = sheet(w, h), g = face.getContext('2d')!;
-  g.fillStyle = PAPER; g.fillRect(0, 0, w, h);
-  fibres(g, w, h, 2600, 'rgb(255 250 235 / 0.2)', 'rgb(110 85 40 / 0.1)');
-  const age = g.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.62);
-  age.addColorStop(0, 'rgb(120 85 30 / 0)'); age.addColorStop(1, 'rgb(120 85 30 / 0.24)');
-  g.fillStyle = age; g.fillRect(0, 0, w, h);
-  g.save(); g.beginPath(); g.rect(64, 64, perf - 140, h - 128); g.clip();
+  const colorTile = paperTile(PAPER, 'rgb(255 250 236 / 0.24)', 'rgb(112 86 42 / 0.11)', 150, 700, 13);
+  g.fillStyle = g.createPattern(colorTile, 'repeat')!;
+  g.fillRect(0, 0, w, h);
+
+  const age = g.createRadialGradient(w / 2, h / 2, h * 0.28, w / 2, h / 2, w * 0.62);
+  age.addColorStop(0, 'rgb(120 85 30 / 0)');
+  age.addColorStop(1, 'rgb(116 80 28 / 0.24)');
+  g.fillStyle = age;
+  g.fillRect(0, 0, w, h);
+
+  // Fine guilloché wave security field behind the body text.
+  g.save();
+  g.beginPath(); g.rect(64, 64, perf - 140, h - 128); g.clip();
   g.strokeStyle = 'rgb(158 43 37 / 0.08)'; g.lineWidth = 1.6;
-  for (let k = 0; k < 36; k++) {
+  for (let k = 0; k < 34; k++) {
     g.beginPath();
-    for (let x = 64; x <= perf - 76; x += 8) {
-      const y = h / 2 + Math.sin(x / 70 + k * 0.35) * 170 * Math.cos(x / 410 - k * 0.12) + (k - 18) * 14;
+    for (let x = 64; x <= perf - 76; x += 10) {
+      const y = h / 2 + Math.sin(x / 70 + k * 0.35) * 165 * Math.cos(x / 410 - k * 0.12) + (k - 17) * 14;
       if (x === 64) g.moveTo(x, y); else g.lineTo(x, y);
     }
     g.stroke();
   }
   g.restore();
-  print(g, INK, RED, day);
-  g.fillStyle = PAPER;
-  for (let i = 0; i < 9000; i++) { g.globalAlpha = 0.25 + Math.random() * 0.5; g.fillRect(Math.random() * w, Math.random() * h, 1.5 + Math.random() * 2.5, 1.5 + Math.random() * 2); }
-  g.globalAlpha = 1;
 
-  // The height map: mid grey, raised and sunken fibres, grain, and the print pressed in.
+  print(g, INK, RED, day);
+
+  // Subtle paper-tooth ink-skip wear over the type.
+  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.28)', 'rgb(229 208 161 / 0.16)', 32, 320, 41);
+  g.fillStyle = g.createPattern(wearTile, 'repeat')!;
+  g.fillRect(0, 0, w, h);
+
+  // Height / bump map: tiled cotton grain & fibres + debossed letterpress print.
   const height = sheet(w, h), b = height.getContext('2d')!;
-  b.fillStyle = '#808080'; b.fillRect(0, 0, w, h);
-  fibres(b, w, h, 4200, 'rgb(255 255 255 / 0.35)', 'rgb(0 0 0 / 0.3)');
-  for (let i = 0; i < 30000; i++) { b.fillStyle = Math.random() < 0.5 ? 'rgb(255 255 255 / 0.25)' : 'rgb(0 0 0 / 0.25)'; b.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  print(b, 'rgb(30 30 30 / 0.6)', 'rgb(30 30 30 / 0.6)', day);
-  return { face, height };
+  const bumpTile = paperTile('#808080', 'rgb(255 255 255 / 0.28)', 'rgb(0 0 0 / 0.26)', 180, 950, 79);
+  b.fillStyle = b.createPattern(bumpTile, 'repeat')!;
+  b.fillRect(0, 0, w, h);
+  print(b, 'rgb(24 24 24 / 0.65)', 'rgb(24 24 24 / 0.65)', day);
+
+  // Roughness map: matte buff cotton stock (~0.88) vs subtly satin oil-based letterpress ink (~0.56).
+  const rough = sheet(w, h), rg = rough.getContext('2d')!;
+  rg.fillStyle = '#e0e0e0';
+  rg.fillRect(0, 0, w, h);
+  print(rg, '#8f8f8f', '#8a8a8a', day);
+
+  return { face, height, rough };
 }
 
-// The card's outline: rounded corners, the two notches at the ends of the perforation, and the hole. The long
-// edges are cut into short steps so the bow has vertices to bend.
-function outline() {
+// Card outline with rounded corners, perforation notches, and optional punched hole.
+function outline(withHole: boolean) {
   const s = new Shape(), x0 = -W / 2, x1 = W / 2, y0 = -H / 2, y1 = H / 2, p = W / 2 - STUB, c = 0.03;
   const run = (from: number, to: number, y: number) => {
     const n = Math.ceil(Math.abs(to - from) / 0.05);
@@ -132,36 +210,50 @@ function outline() {
   run(x1 - c, p + NOTCH, y1); s.absarc(p, y1, NOTCH, 0, Math.PI, true); run(p - NOTCH, x0 + c, y1);
   s.absarc(x0 + c, y1 - c, c, Math.PI / 2, Math.PI, false);
   s.lineTo(x0, y0 + c); s.absarc(x0 + c, y0 + c, c, Math.PI, Math.PI * 1.5, false);
-  const hole = new Path(); hole.absarc(HX, HY, R, 0, Math.PI * 2, true);
-  s.holes.push(hole);
+  if (withHole) {
+    // Slightly wider by BEVEL so the inward chamfer leaves a clean hole of exact radius R.
+    const hole = new Path();
+    hole.absarc(HX, HY, R + BEVEL, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+  }
   return s;
 }
 
-// Card stock: the faces take the print (their UVs are the outline's own x, y, which the textures map onto the
-// card), the sides take the edge colour. The ticket is bowed; the dot it loses is cut from the same place.
-function card() {
-  const geo = new ExtrudeGeometry(outline(), { depth: T, bevelEnabled: false, curveSegments: 24 });
-  geo.translate(0, 0, -T / 2);
+function bend(geo: ExtrudeGeometry) {
+  geo.translate(0, 0, -(T - BEVEL * 2) / 2);
   const pos = geo.attributes.position, nor = geo.attributes.normal;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), a = -Math.atan(slope(x)), nx = nor.getX(i), nz = nor.getZ(i);
     pos.setZ(i, pos.getZ(i) + bow(x));
     nor.setXYZ(i, nx * Math.cos(a) + nz * Math.sin(a), nor.getY(i), -nx * Math.sin(a) + nz * Math.cos(a));
   }
-  const dot = new ExtrudeGeometry(new Shape().absarc(HX, HY, R * 0.985, 0, Math.PI * 2, false), { depth: T, bevelEnabled: false, curveSegments: 24 });
-  dot.translate(-HX, -HY, -T / 2);
-  return { geo, dot };
+  return geo;
 }
 
-// A conductor's nipper punch: two forged steel arms on a brass hinge, each a round jaw that tapers into a long
-// handle in a dark grip, and a pin in the upper jaw. Its origin is the pin's centre at the card; the arms run up
-// its y.
+// Builds both an intact card (shown before BITE so no hole seam ever peeks through) and the punched card + chad.
+function card() {
+  const extrude = {
+    depth: T - BEVEL * 2,
+    bevelEnabled: true,
+    bevelThickness: BEVEL,
+    bevelSize: BEVEL,
+    bevelSegments: 2,
+    curveSegments: 28,
+  };
+  const intact = bend(new ExtrudeGeometry(outline(false), extrude));
+  const punched = bend(new ExtrudeGeometry(outline(true), extrude));
+  const dot = new ExtrudeGeometry(new Shape().absarc(HX, HY, R - BEVEL, 0, Math.PI * 2, false), extrude);
+  dot.translate(-HX, -HY, -(T - BEVEL * 2) / 2);
+  return { intact, punched, dot };
+}
+
+// Conductor's forged steel & brass nipper punch.
 function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass: MeshStandardMaterial) {
   const s = new Shape();
   s.moveTo(0.12, 0); s.absarc(0, 0, 0.12, 0, Math.PI, true);
-  for (const [x, y] of [[-0.07, 0.4], [-0.11, HINGE - 0.05], [-0.11, HINGE + 0.05], [-0.065, HINGE + 0.3], [-0.055, 2.5]]) s.lineTo(x, y);
+  for (const [x, y] of [[-0.07, 0.4], [-0.112, HINGE - 0.055], [-0.112, HINGE + 0.055], [-0.065, HINGE + 0.3], [-0.055, 2.5]]) s.lineTo(x, y);
   s.absarc(0, 2.5, 0.055, Math.PI, 0, true);
-  for (const [x, y] of [[0.065, HINGE + 0.3], [0.11, HINGE + 0.05], [0.11, HINGE - 0.05], [0.07, 0.4]]) s.lineTo(x, y);
+  for (const [x, y] of [[0.065, HINGE + 0.3], [0.112, HINGE + 0.055], [0.112, HINGE - 0.055], [0.07, 0.4]]) s.lineTo(x, y);
   const forged = new ExtrudeGeometry(s, { depth: 0.05, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 3, curveSegments: 24 });
   forged.translate(0, -HINGE, -0.025);
   const punch = new Group();
@@ -172,19 +264,23 @@ function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass:
     bar.position.z = side * (GAP + 0.04);
     const sleeve = new Mesh(new RoundedBoxGeometry(0.16, 1.0, 0.1, 4, 0.045), grip);
     sleeve.position.set(0, 1.9 - HINGE, side * (GAP + 0.04));
-    a.add(bar, sleeve);
+    const ferrule = new Mesh(new CylinderGeometry(0.068, 0.074, 0.07, 24), brass);
+    ferrule.position.set(0, 1.38 - HINGE, side * (GAP + 0.04));
+    a.add(bar, sleeve, ferrule);
     punch.add(a);
     return a;
   };
   const upper = arm(1), lower = arm(-1);
-  const pin = new Mesh(new CylinderGeometry(R * 0.97, R * 0.97, 0.05, 28), steel);
-  pin.rotation.x = Math.PI / 2; pin.position.set(0, -HINGE, GAP - 0.025);
-  const cap = new Mesh(new CylinderGeometry(0.07, 0.075, 0.03, 28), brass);
+  const pin = new Mesh(new CylinderGeometry(R * 0.96, R * 0.96, 0.055, 28), steel);
+  pin.rotation.x = Math.PI / 2; pin.position.set(0, -HINGE, GAP - 0.024);
+  const cap = new Mesh(new CylinderGeometry(0.068, 0.078, 0.032, 28), brass);
   cap.rotation.x = Math.PI / 2; cap.position.set(0, -HINGE, GAP + 0.095);
   upper.add(pin, cap);
-  const rivet = new Mesh(new CylinderGeometry(0.07, 0.07, 2 * GAP + 0.2, 28), brass);
+  const rivet = new Mesh(new CylinderGeometry(0.072, 0.072, 2 * GAP + 0.21, 28), brass);
   rivet.rotation.x = Math.PI / 2; rivet.position.y = HINGE;
-  punch.add(rivet);
+  const collar = new Mesh(new CylinderGeometry(0.092, 0.092, 2 * GAP + 0.18, 28), steel);
+  collar.rotation.x = Math.PI / 2; collar.position.y = HINGE;
+  punch.add(rivet, collar);
   punch.traverse((o) => { o.castShadow = true; });
   return { punch, upper, lower };
 }
@@ -196,28 +292,47 @@ const texture = (c: HTMLCanvasElement, aniso: number) => {
   return t;
 };
 
-// Plays the intro in the box's canvas, then calls done (which opens the page and takes the box away). Calls done
-// straight away if there's no WebGL, or if getting ready took so long that the page should just open.
-export async function play(box: HTMLElement, done: () => void) {
+// Plays the synchronized multi-act opening, calling onOpen() as the hole widens onto the homepage and
+// onFinish() once the curtain has fully dissolved. Click/tap/Esc/Space triggers a graceful fast dissolve.
+export async function play(
+  box: HTMLElement,
+  veil: HTMLElement | null,
+  onOpen: () => void,
+  onFinish: () => void,
+) {
   const canvas = box.querySelector('canvas')!;
+  const stage = box.querySelector<HTMLElement>('.st-stage');
+  const guichet = box.querySelector<HTMLElement>('.guichet');
+  const shutter = box.querySelector<SVGGElement>('#guichet-shutter');
+  const dispatchState = box.querySelector<SVGTSpanElement>('#dispatch-state');
+  const root = document.documentElement;
+  const dark = root.dataset.theme === 'dark';
+
   let renderer: WebGLRenderer;
   try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
   } catch {
-    return done();
+    return onFinish();
   }
   renderer.setPixelRatio(Math.min(1.5, devicePixelRatio || 1));
   renderer.setClearAlpha(0);
   renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = dark ? 0.94 : 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
-  // The print uses the site's fonts; give them a moment.
-  await Promise.race([Promise.all(FONTS.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1200))]).catch(() => {});
-  const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Manila', day: '2-digit', month: 'short', year: '2-digit' }).format(new Date()).toUpperCase();
-  const { face, height } = faces(day);
+  // Wait briefly for self-hosted ticket typefaces (almost instantaneous on warm/local loads).
+  await Promise.race([
+    Promise.all(FONTS.map((f) => document.fonts.load(f))),
+    new Promise((r) => setTimeout(r, 850)),
+  ]).catch(() => {});
+
+  const day = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Manila', day: '2-digit', month: 'short', year: '2-digit',
+  }).format(new Date()).toUpperCase();
+  const { face, height, rough } = faces(day);
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const map = texture(face, aniso), bump = texture(height, aniso);
+  const map = texture(face, aniso), bump = texture(height, aniso), roughMap = texture(rough, aniso);
   map.colorSpace = SRGBColorSpace;
 
   const scene = new Scene();
@@ -226,146 +341,341 @@ export async function play(box: HTMLElement, done: () => void) {
   scene.environment = env;
   room.dispose();
 
-  // A low light from the upper left, so the card's grain and the print's dents throw tiny shadows.
-  const sun = new DirectionalLight(0xfff1dc, 2.6);
-  sun.position.set(-2.8, 2.2, LIFT + 1.7);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 9 });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.radius = 5; sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.01;
-  scene.add(sun, sun.target);
+  // Theme-matched cinema lighting: sunlit golden key by day, warm gaslight key + moonlit rim by night.
+  const key = new DirectionalLight(dark ? 0xffcf84 : 0xfff1da, dark ? 2.5 : 2.65);
+  key.position.set(-2.9, 2.3, LIFT + 1.65);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 9 });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.radius = 5; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01;
+  scene.add(key, key.target);
 
-  const paper = new MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 1.6, roughness: 0.82, envMapIntensity: 0.55 });
-  const edge = new MeshStandardMaterial({ color: '#cdb787', roughness: 0.95, envMapIntensity: 0.55 });
-  const { geo, dot } = card();
-  const ticket = new Group(), body = new Mesh(geo, [paper, edge]), chad = new Mesh(dot, [paper, edge]);
-  body.castShadow = body.receiveShadow = chad.castShadow = true;
+  const hemi = new HemisphereLight(dark ? 0x6f82a8 : 0xf4f7fc, dark ? 0x261d12 : 0xdfcba6, dark ? 0.52 : 0.42);
+  scene.add(hemi);
+
+  const rim = new DirectionalLight(dark ? 0x8ea8d6 : 0xfff6e5, dark ? 1.15 : 0.65);
+  rim.position.set(2.6, -1.8, LIFT + 0.8);
+  scene.add(rim);
+
+  const paper = new MeshStandardMaterial({
+    map,
+    bumpMap: bump,
+    bumpScale: 1.75,
+    roughnessMap: roughMap,
+    roughness: 1,
+    envMapIntensity: dark ? 0.5 : 0.6,
+  });
+  const edge = new MeshStandardMaterial({ color: '#cbb483', roughness: 0.94, envMapIntensity: 0.48 });
+
+  const { intact, punched, dot } = card();
+  const ticket = new Group();
+  const bodyIntact = new Mesh(intact, [paper, edge]);
+  const bodyPunched = new Mesh(punched, [paper, edge]);
+  const chad = new Mesh(dot, [paper, edge]);
+  bodyIntact.castShadow = bodyIntact.receiveShadow = true;
+  bodyPunched.castShadow = bodyPunched.receiveShadow = true;
+  chad.castShadow = true;
+  bodyPunched.visible = false;
+  chad.visible = false;
   chad.position.set(HX, HY, bow(HX));
   chad.rotation.y = -Math.atan(slope(HX));
-  ticket.add(body, chad);
+  ticket.add(bodyIntact, bodyPunched, chad);
   scene.add(ticket);
 
-  const steel = new MeshStandardMaterial({ color: '#a9afb7', metalness: 1, roughness: 0.24 });
-  const grip = new MeshStandardMaterial({ color: '#3b2a22', roughness: 0.55 });
-  const brass = new MeshStandardMaterial({ color: '#c09a5b', metalness: 1, roughness: 0.35 });
+  // Pre-create paper-fiber motes before compileAsync so their shader compiles up front with zero BITE hitch.
+  const moteGeo = new SphereGeometry(0.006, 6, 6);
+  const moteMat = new MeshStandardMaterial({ color: '#efe0be', roughness: 0.9, transparent: true, opacity: 0.9 });
+  const motes: { mesh: Mesh; v: Vector3; life: number }[] = [];
+  for (let i = 0; i < 6; i++) {
+    const mesh = new Mesh(moteGeo, moteMat);
+    mesh.position.set(HX, HY, LIFT);
+    scene.add(mesh);
+    motes.push({ mesh, v: new Vector3(), life: 0 });
+  }
+
+  const steel = new MeshStandardMaterial({ color: '#adb3bc', metalness: 1, roughness: 0.22, envMapIntensity: 1.15 });
+  const grip = new MeshStandardMaterial({ color: '#38261e', roughness: 0.52 });
+  const brass = new MeshStandardMaterial({ color: '#c69e5b', metalness: 1, roughness: 0.30, envMapIntensity: 1.1 });
   const { punch, upper, lower } = nippers(steel, grip, brass);
-  const ANGLE = -0.6; // the punch comes in from the upper right
+  const ANGLE = -0.6;
   punch.rotation.set(0, -Math.atan(slope(HX)), ANGLE);
   ticket.add(punch);
   const along = new Vector3(-Math.sin(ANGLE), Math.cos(ANGLE), 0);
 
-  // The camera looks down at the card from a little in front and to the right, from far enough away that the
-  // ticket is as wide as the CSS ticket was: most of a phone's width, at most 640px.
   const camera = new PerspectiveCamera(30, 1, 0.004, 40);
-  const view = new Vector3(0.22, -0.62, 1).normalize(), aim = new Vector3(0, 0.05, LIFT);
+  const view = new Vector3(0.22, -0.58, 1).normalize(), aim = new Vector3(0, 0.04, LIFT);
   let far = 1;
   const fit = () => {
     const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight;
     renderer.setSize(w, h, false);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
-    far = (W * h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.min(0.86 * w, 640));
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    const targetW = Math.min(0.84 * w, 620, (0.56 * h * W) / H);
+    far = (W * h) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(120, targetW));
   };
   fit();
   addEventListener('resize', fit);
 
-  const hole = new Vector3(), normal = new Vector3(), ax = new Vector3(), ay = new Vector3(), from = new Vector3(), q = new Quaternion();
-  const at = new Vector3(), dir = new Vector3(), c = new Vector3(), e = new Vector3();
+  const hole = new Vector3(), normal = new Vector3(), ax = new Vector3(), ay = new Vector3();
+  const sample = new Vector3(), at = new Vector3(), dir = new Vector3(), q = new Quaternion();
+  const RIM_STEPS = 16;
+  const rimCos = Array.from({ length: RIM_STEPS }, (_, i) => Math.cos((i * Math.PI * 2) / RIM_STEPS));
+  const rimSin = Array.from({ length: RIM_STEPS }, (_, i) => Math.sin((i * Math.PI * 2) / RIM_STEPS));
+
   let fall: { v: Vector3; w: Vector3 } | null = null;
-  let push: { d: number; from: Vector3 } | null = null, opened = false, frame = 0;
+  let push: { d: number; from: Vector3 } | null = null;
+  let opened = false, frame = 0, ended = false, statePhase = 0;
+  let skipping = false, skipAt = -1;
+
+  // Respectful early skip: click/tap/Esc/Space glides smoothly into the homepage in 320ms.
+  const triggerSkip = () => { if (!opened && !skipping) skipping = true; };
+  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === ' ') triggerSkip(); };
+  box.addEventListener('pointerdown', triggerSkip, { passive: true });
+  addEventListener('keydown', onKey);
 
   const pose = (t: number, dt: number) => {
-    // The ticket rises into place with a little overshoot, then hangs, and jolts when the punch bites.
-    const p = outCubic(span(t, 0, 0.8)), r = outBack(span(t, 0, 0.85));
-    const jolt = t < BITE ? 0 : Math.exp(-(t - BITE) * 14) * Math.sin((t - BITE) * 40);
-    ticket.position.set(0.25 * (1 - p), -3 * (1 - p), LIFT + 0.9 * (1 - p) - 0.025 * jolt + 0.006 * Math.sin(t * 2.4));
-    ticket.rotation.set(0.6 * (1 - r) + 0.03 * jolt, 0, -0.05 - 0.4 * (1 - r));
+    // 1. Booking-office shutter lift & step-through window expansion (synced to the 3D clock).
+    const lift = inOutExpo(span(t, SHUTTER_AT, SHUTTER_FOR));
+    const step = inOutExpo(span(t, WINDOW_AT, WINDOW_FOR));
+    const guichetAlpha = 1 - outCubic(span(t, WINDOW_AT + 0.42, 0.48));
+    if (shutter) shutter.setAttribute('transform', `translate(0 ${(-lift * 304).toFixed(2)})`);
+    if (guichet) {
+      guichet.style.setProperty('--guichet-scale', (1 + 2.8 * step).toFixed(4));
+      guichet.style.setProperty('--guichet-alpha', guichetAlpha.toFixed(4));
+      guichet.style.display = guichetAlpha <= 0.002 ? 'none' : '';
+    }
 
-    // The punch slides in along its arms, open, shuts on the stub, opens, and slides out again.
-    const d = 3.4 * (1 - outCubic(span(t, PUNCH_IN, 0.5))) + 3.4 * inCubic(span(t, BITE + 0.22, 0.4));
-    const open = 0.1 * (1 - inCubic(span(t, BITE - 0.08, 0.08))) + 0.1 * outCubic(span(t, BITE + 0.06, 0.14));
-    punch.visible = d < 3.39;
+    if (dispatchState) {
+      const nextPhase = t >= BITE ? 2 : t >= SHUTTER_AT + 0.35 ? 1 : 0;
+      if (nextPhase !== statePhase) {
+        statePhase = nextPhase;
+        dispatchState.textContent = nextPhase === 2 ? 'ADMITTED' : 'OPENING';
+      }
+    }
+
+    // 2. Ticket arrival: weighted quintic deceleration with subtle multi-frequency breathing drift.
+    const tp = outQuint(span(t, TICKET_AT, TICKET_FOR));
+    const tr = outQuart(span(t, TICKET_AT, TICKET_FOR + 0.1));
+    const jolt = t < BITE ? 0 : Math.exp(-(t - BITE) * 15) * Math.sin((t - BITE) * 34);
+    const driftZ = 0.006 * Math.sin(t * 2.1) + 0.0025 * Math.cos(t * 3.7);
+    const driftRx = 0.011 * Math.sin(t * 1.45);
+    const driftRy = 0.014 * Math.sin(t * 1.05 + 0.8);
+
+    ticket.visible = t >= TICKET_AT - 0.02;
+    ticket.position.set(
+      -0.22 * (1 - tp),
+      -2.4 * (1 - tp),
+      LIFT + 0.58 * (1 - tp) - 0.018 * jolt + driftZ * tp,
+    );
+    ticket.rotation.set(
+      0.46 * (1 - tr) + 0.022 * jolt + driftRx * tr,
+      -0.14 * (1 - tr) + driftRy * tr,
+      -0.04 - 0.22 * (1 - tr),
+    );
+
+    // 3. Conductor's steel nipper punch: smooth axial entry, decisive bite, clean withdrawal.
+    const d = 3.4 * (1 - outQuart(span(t, PUNCH_IN, 0.52))) + 3.4 * inOutCubic(span(t, BITE + 0.14, 0.42));
+    const open = 0.1 * (1 - inQuart(span(t, BITE - 0.08, 0.08))) + 0.1 * outCubic(span(t, BITE + 0.06, 0.13));
+    punch.visible = d < 3.38;
     punch.position.set(HX, HY, bow(HX)).addScaledVector(along, d);
-    upper.rotation.x = -Math.min(0.1, open); lower.rotation.x = Math.min(0.1, open);
+    upper.rotation.x = -Math.min(0.1, open);
+    lower.rotation.x = Math.min(0.1, open);
 
     ticket.updateMatrixWorld(true);
     hole.set(HX, HY, bow(HX) + T / 2).applyMatrix4(ticket.matrixWorld);
     ticket.getWorldQuaternion(q);
     normal.set(Math.sin(-Math.atan(slope(HX))), 0, Math.cos(-Math.atan(slope(HX)))).applyQuaternion(q);
-    ax.set(1, 0, 0).applyQuaternion(q); ay.set(0, 1, 0).applyQuaternion(q);
+    ax.set(1, 0, 0).applyQuaternion(q);
+    ay.set(0, 1, 0).applyQuaternion(q);
 
-    // The dot: knocked out of the back of the card and off to the right, it tumbles away and down out of sight.
+    // 4. Clean intact-to-punched swap at BITE + tumbling chad + sunlit paper dust motes.
     if (t >= BITE && !fall) {
+      bodyIntact.visible = false;
+      bodyPunched.visible = true;
+      chad.visible = true;
       scene.attach(chad);
-      fall = { v: normal.clone().multiplyScalar(-0.5).add(new Vector3(1.3, -0.35, 0)), w: new Vector3(9, 4, 2) };
+      fall = {
+        v: normal.clone().multiplyScalar(-0.48).add(new Vector3(1.18, -0.32, 0)),
+        w: new Vector3(8.4, 3.6, 1.9),
+      };
+      const rand = mulberry(2607);
+      for (const m of motes) {
+        m.mesh.visible = true;
+        m.mesh.position.copy(hole).addScaledVector(normal, -0.02);
+        m.mesh.scale.setScalar(1);
+        m.life = 0;
+        const a = rand() * Math.PI * 2, spd = 0.25 + rand() * 0.45;
+        m.v.copy(normal).multiplyScalar(-0.2 - rand() * 0.35).add(new Vector3(Math.cos(a) * spd + 0.3, Math.sin(a) * spd - 0.1, 0));
+      }
     }
     if (fall) {
-      fall.v.z -= 6 * dt;
+      fall.v.z -= 5.8 * dt;
       chad.position.addScaledVector(fall.v, dt);
       const spin = fall.w.length();
       if (spin > 0.01) chad.quaternion.premultiply(new Quaternion().setFromAxisAngle(dir.copy(fall.w).normalize(), spin * dt));
+      for (const m of motes) {
+        m.life += dt;
+        m.v.multiplyScalar(Math.max(0, 1 - 1.6 * dt));
+        m.v.z -= 0.9 * dt;
+        m.mesh.position.addScaledVector(m.v, dt);
+        m.mesh.scale.setScalar(Math.max(0.001, 1 - m.life * 1.15));
+      }
     }
 
-    // The camera: a slow drift in, then a dive at the hole that swings round to meet it square on.
+    // 5. Camera: gentle continuous drift in, then a C²-smooth plunge straight through the punched hole.
+    let dive = 0;
     if (t < PUSH) {
-      camera.position.copy(aim).addScaledVector(view, far * (1.05 - 0.05 * outCubic(span(t, 0, PUSH))));
+      const drift = outCubic(span(t, 0, PUSH));
+      camera.position.copy(aim).addScaledVector(view, far * (1.06 - 0.06 * drift));
       camera.lookAt(aim);
     } else {
       if (!push) push = { d: camera.position.distanceTo(hole), from: camera.position.clone().sub(hole).normalize() };
-      const s = span(t, PUSH, PUSH_FOR);
-      dir.copy(push.from).lerp(normal, inOut(s)).normalize();
-      camera.position.copy(hole).addScaledVector(dir, push.d * (0.008 / push.d) ** (s * s));
-      camera.lookAt(at.copy(aim).lerp(hole, outCubic(Math.min(1, s * 2.5))));
+      dive = span(t, PUSH, PUSH_FOR);
+      dir.copy(push.from).lerp(normal, inOutCubic(dive)).normalize();
+      const dist = push.d * Math.pow(0.010 / push.d, inOutQuart(dive));
+      camera.position.copy(hole).addScaledVector(dir, dist);
+      camera.lookAt(at.copy(aim).lerp(hole, inOutCubic(Math.min(1, dive * 1.45))));
     }
-    // reveal() projects through the camera before render() would refresh it: without this the cut-out trails the
-    // hole by a frame, which shows as a second hole mid-dive (worst at phone frame rates).
+
+    // 6. Camera-synced parallax & continuous zoom on the Heritage Express station backdrop.
+    if (stage) {
+      const openScale = 1.07 - 0.06 * outCubic(span(t, SHUTTER_AT, 1.35));
+      const diveScale = dive > 0 ? 1 + 0.44 * inOutQuart(dive) : 1;
+      const panX = dive > 0 ? -4.5 * inOutCubic(dive) : 0;
+      const panY = dive > 0 ? 2.5 * inOutCubic(dive) : 0;
+      stage.style.transform = `translate3d(${panX.toFixed(2)}%, ${panY.toFixed(2)}%, 0) scale(${(openScale * diveScale).toFixed(4)})`;
+    }
+
     camera.updateMatrixWorld();
-    return d;
+    return { d, dive };
   };
 
-  // The page shows through the hole once the punch is out of the way: the box is masked by a circle the size
-  // of the hole as it falls on the screen. Returns that circle's radius and how far it must grow to clear it.
-  const reveal = () => {
-    const w = box.clientWidth, h = box.clientHeight;
-    const px = (v: Vector3, o: Vector3) => o.copy(v).project(camera).set(((o.x + 1) / 2) * w, ((1 - o.y) / 2) * h, 0);
-    px(hole, c);
-    const r = (px(from.copy(hole).addScaledVector(ax, R), e).distanceTo(c) + px(from.copy(hole).addScaledVector(ay, R), e).distanceTo(c)) / 2;
-    const mask = `radial-gradient(circle at ${c.x}px ${c.y}px, transparent ${r}px, #000 ${r + 1}px)`;
+  // Perspective-true elliptical hole mask projected from 16 points around the exact 3D hole rim,
+  // avoiding circular bleed on tilted views while tracking the camera plunge to the subpixel.
+  const reveal = (dive: number) => {
+    const w = box.clientWidth || innerWidth, h = box.clientHeight || innerHeight;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const inset = 0.94 + 0.11 * inOutQuad(dive);
+    const rad = R * inset;
+    for (let i = 0; i < RIM_STEPS; i++) {
+      sample
+        .copy(hole)
+        .addScaledVector(ax, rimCos[i] * rad)
+        .addScaledVector(ay, rimSin[i] * rad)
+        .project(camera);
+      const sx = ((sample.x + 1) / 2) * w;
+      const sy = ((1 - sample.y) / 2) * h;
+      if (sx < minX) minX = sx;
+      if (sx > maxX) maxX = sx;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
+    }
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    const rx = Math.max(0.5, (maxX - minX) / 2), ry = Math.max(0.5, (maxY - minY) / 2);
+    const feather = Math.max(1.2, Math.min(4, rx * 0.03));
+    const mask = `radial-gradient(ellipse ${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent ${Math.max(0, 100 - (feather / Math.max(rx, ry)) * 100).toFixed(2)}%, #000 100%)`;
     box.style.maskImage = mask;
     box.style.setProperty('-webkit-mask-image', mask);
-    return r - Math.hypot(Math.max(c.x, w - c.x), Math.max(c.y, h - c.y));
+
+    // Normalized ellipse clearance across all 4 viewport corners (> 1 means the entire viewport is inside the hole).
+    let maxCorner = 0;
+    for (const [px, py] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+      const n = ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2;
+      if (n > maxCorner) maxCorner = n;
+    }
+    return { cleared: maxCorner < 0.96, ratio: (rx * 2) / Math.min(w, h) };
   };
 
   const end = () => {
+    if (ended) return;
+    ended = true;
     cancelAnimationFrame(frame);
     removeEventListener('resize', fit);
-    done();
+    removeEventListener('keydown', onKey);
+    box.removeEventListener('pointerdown', triggerSkip);
+    onFinish();
+    const geos = new Set<Mesh['geometry']>();
+    const mats = new Set<MeshStandardMaterial>();
     scene.traverse((o) => {
-      if (o instanceof Mesh) { o.geometry.dispose(); ([] as MeshStandardMaterial[]).concat(o.material).forEach((m) => m.dispose()); }
+      if (o instanceof Mesh) {
+        geos.add(o.geometry);
+        ([] as MeshStandardMaterial[]).concat(o.material).forEach((m) => mats.add(m));
+      }
     });
-    for (const t of [map, bump, env]) t.dispose();
+    geos.forEach((g) => g.dispose());
+    mats.forEach((m) => m.dispose());
+    for (const t of [map, bump, roughMap, env]) t.dispose();
     pmrem.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   };
 
-  // Compile everything before the clock starts, so the first frames don't stall; bail if that took too long
-  // and the page has already been opened without us.
-  pose(0, 0);
+  // Compile all materials while visible so there is zero mid-sequence shader stall when the ticket,
+  // punch, chad or paper motes appear; capped dt keeps frame 1 glass-smooth during initial GPU upload.
+  camera.position.copy(aim).addScaledVector(view, far);
+  camera.lookAt(aim);
+  bodyIntact.visible = bodyPunched.visible = chad.visible = ticket.visible = punch.visible = true;
+  motes.forEach((m) => { m.mesh.visible = true; });
   await renderer.compileAsync(scene, camera).catch(() => {});
-  if (!box.isConnected || performance.now() > 2800) return end();
+  bodyPunched.visible = chad.visible = false;
+  motes.forEach((m) => { m.mesh.visible = false; });
+  pose(0, 0);
+  if (!box.isConnected || performance.now() > 4200) return end();
   box.dataset.run = '';
 
-  let start = 0, last = 0;
+  // Integrate capped delta time so a single frame hitch never teleports or skips a visual beat.
+  let t = 0, last = 0;
   const tick = (now: number) => {
-    start ||= now;
-    const t = (now - start) / 1000, dt = Math.min(1 / 30, (now - (last || now)) / 1000);
+    const dt = last ? Math.min(1 / 24, Math.max(0, (now - last) / 1000)) : 0;
     last = now;
-    const d = pose(t, dt);
-    const left = t > BITE && d > 0.3 ? reveal() : -1;
-    if (t >= PUSH + 0.12 && !opened) { opened = true; document.documentElement.classList.add('opened'); }
+    t += dt;
+
+    // Graceful fast dissolve if the visitor clicked or pressed Escape/Space.
+    if (skipping) {
+      if (skipAt < 0) {
+        skipAt = t;
+        if (!opened) { opened = true; onOpen(); }
+      }
+      const p = span(t, skipAt, 0.32);
+      const alpha = 1 - outCubic(p);
+      box.style.opacity = alpha.toFixed(4);
+      if (veil) veil.style.opacity = '0';
+      if (p >= 1) return end();
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+
+    const { d, dive } = pose(t, dt);
+
+    let cleared = false;
+    let openRatio = 0;
+    if (t >= BITE + 0.06 && d > 0.24) {
+      const r = reveal(dive);
+      cleared = r.cleared;
+      openRatio = r.ratio;
+      // Warm sunlit paper veil sits behind the hole and dissolves cleanly as the camera plunges through.
+      if (veil) {
+        const veilAlpha = 0.88 * (1 - outCubic(span(dive, 0.06, 0.50)));
+        veil.style.opacity = Math.max(0, veilAlpha).toFixed(4);
+      }
+    }
+
+    // Launch the homepage choreography right as the punched aperture opens past ~28% of the viewport,
+    // so the train banner, header and hero text rise smoothly in sync with the dive.
+    if (!opened && (openRatio >= 0.28 || dive >= 0.42)) {
+      opened = true;
+      onOpen();
+    }
+
+    // Soft feathered fade across the final 28% of the dive so the overlay never snaps on unmount.
+    if (dive > 0.72) {
+      const fade = 1 - inOutQuad(span(dive, 0.72, 0.28));
+      box.style.opacity = fade.toFixed(4);
+    }
+
     renderer.render(scene, camera);
-    if (left > 0 || t > PUSH + PUSH_FOR) return end();
+    if (cleared || t >= PUSH + PUSH_FOR) return end();
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);

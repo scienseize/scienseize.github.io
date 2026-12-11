@@ -537,16 +537,20 @@ import { site } from '../site';
     hero.addEventListener('click', whistle);
     for (let i = 0; i < 90; i++) step(1 / 30); // start with smoke already in the air
     let visible = true, last = 0, raf = 0;
+    // Hold the 30 fps halftone loop while the 3D ticket intro owns the screen so Three.js keeps the full
+    // frame budget; the initial seeded frame is already painted underneath so the train emerges live.
+    const holding = () => document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened');
     const loop = (now: number) => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || holding()) return;
       const dt = Math.min(0.1, (now - (last || now)) / 1000);
       if (now - last >= 33) { last = now; step(dt || 1 / 30); draw(); } // about 30 frames a second
       raf = requestAnimationFrame(loop);
     };
-    const start = () => { if (!raf) { last = 0; raf = requestAnimationFrame(loop); } };
+    const start = () => { if (!raf && !holding()) { last = 0; raf = requestAnimationFrame(loop); } };
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
+    window.addEventListener('bca:intro-open', start, { once: true });
     draw();
     start();
   }
