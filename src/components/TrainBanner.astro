@@ -503,14 +503,23 @@ import { site } from '../site';
     ctx.fill();
   };
 
+  const holding = () => document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened');
+  let seeded = false;
+  const seed = () => {
+    if (seeded) return;
+    seeded = true;
+    for (let i = 0; i < (calm ? 180 : 90); i++) step(1 / 30);
+    draw();
+  };
+
   resize();
-  new ResizeObserver(() => { resize(); draw(); }).observe(canvas);
+  new ResizeObserver(() => { resize(); if (seeded) draw(); }).observe(canvas);
   // The live time where I am, railway style (24-hour), beside the train's name.
   const clock = document.querySelector<HTMLTimeElement>('.hero-time')!;
   const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: hero.dataset.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const tick = () => {
     clock.textContent = hhmm.format(new Date());
-    const was = phase; setPhase(); if (was !== phase) draw();
+    const was = phase; setPhase(); if (was !== phase && seeded) draw();
   };
   tick();
   setInterval(tick, 1000);
@@ -525,8 +534,7 @@ import { site } from '../site';
 
   if (calm) {
     // A still frame: the train with its smoke trail behind it.
-    for (let i = 0; i < 180; i++) step(1 / 30);
-    draw();
+    seed();
     // The whistle still works, as a new still frame with the burst of steam.
     hero.addEventListener('click', () => {
       whistle();
@@ -535,11 +543,9 @@ import { site } from '../site';
     });
   } else {
     hero.addEventListener('click', whistle);
-    for (let i = 0; i < 90; i++) step(1 / 30); // start with smoke already in the air
     let visible = true, last = 0, raf = 0;
-    // Hold the 30 fps halftone loop while the 3D ticket intro owns the screen so Three.js keeps the full
-    // frame budget; the initial seeded frame is already painted underneath so the train emerges live.
-    const holding = () => document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened');
+    // Hold the 30 fps halftone loop and initial smoke seed while the 3D ticket intro owns Act I so
+    // mobile keeps the full CPU/GPU frame budget; seed once quietly before the hole opens.
     const loop = (now: number) => {
       raf = 0;
       if (!visible || document.hidden || holding()) return;
@@ -547,12 +553,15 @@ import { site } from '../site';
       if (now - last >= 33) { last = now; step(dt || 1 / 30); draw(); } // about 30 frames a second
       raf = requestAnimationFrame(loop);
     };
-    const start = () => { if (!raf && !holding()) { last = 0; raf = requestAnimationFrame(loop); } };
-    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }).observe(canvas);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) start(); });
-    window.addEventListener('bca:intro-open', start, { once: true });
-    draw();
-    start();
+    const start = () => { seed(); if (!raf && !holding()) { last = 0; raf = requestAnimationFrame(loop); } };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !holding()) start(); }).observe(canvas);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && !holding()) start(); });
+    if (holding()) {
+      window.addEventListener('bca:intro-prepare', seed, { once: true });
+      window.addEventListener('bca:intro-open', start, { once: true });
+    } else {
+      start();
+    }
   }
 </script>
 
