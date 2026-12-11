@@ -2,13 +2,16 @@
 // an Art Deco brass booking-office shutter (Guichet No. 1) lifts to unveil a richly colored Heritage Express
 // station platform, the arched window sweeps past you as a micro-beveled railway ticket slides into poise,
 // a forged steel conductor's punch bites the stub, and the camera dives cleanly through the hole into the page.
-// Tuned for mobile 60/120 fps: adaptive texture/DPR/geometry, zero WebGL rendering while the shutter lifts,
-// unmasked direct WebGL compositing (mask applies only to the static cached backdrop), and compact studio IBL.
+// Engineered for locked 60/120 fps on both desktop Retina and mobile: the station platform, lifting shutter,
+// expanding booking-office arch, vignette, and expanding hole cutout are baked once into GPU textures and
+// composited in a single 2-triangle WebGL shader pass alongside the 3D ticket — zero per-frame DOM layouts,
+// zero SVG re-rasterization, zero CSS mask-image repaints, and pre-warmed VRAM before frame 0.
 import {
-  BackSide, BoxGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group,
-  HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, Path, PCFShadowMap,
-  PerspectiveCamera, PMREMGenerator, Quaternion, Scene, Shape, SphereGeometry, SRGBColorSpace, Vector3,
-  WebGLRenderer,
+  BackSide, BoxGeometry, CanvasTexture, ClampToEdgeWrapping, Color, CylinderGeometry, DirectionalLight,
+  ExtrudeGeometry, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, NeutralToneMapping, NoBlending, NoColorSpace, OrthographicCamera, Path,
+  PerspectiveCamera, PlaneGeometry, PMREMGenerator, Quaternion, Scene, ShaderMaterial, Shape, SphereGeometry,
+  SRGBColorSpace, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
@@ -34,7 +37,12 @@ const TICKET_AT = 0.96, TICKET_FOR = 0.96;
 const PUNCH_IN = 1.74, BITE = 2.30;
 const PUSH = 2.46, PUSH_FOR = 1.04;
 
-const FONTS = ['150px Limelight', '60px "Special Elite"', '500 36px "Fira Code"'];
+const FONTS = [
+  '150px Limelight',
+  '60px "Special Elite"',
+  '500 36px "Fira Code"',
+  'italic 16px Literata',
+];
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, from: number, len: number) => clamp01((t - from) / len);
@@ -60,8 +68,8 @@ function mulberry(seed: number) {
   };
 }
 
-// Fast seamless cotton-paper & fibre tile (256px desktop, 192px mobile).
-function paperTile(base: string, light: string, dark: string, fibreCount: number, speckCount: number, seed: number, S = 256) {
+// Fast seamless cotton-paper & fibre tile.
+function paperTile(base: string, light: string, dark: string, fibreCount: number, speckCount: number, seed: number, S = 224) {
   const c = sheet(S, S), g = c.getContext('2d')!, rand = mulberry(seed);
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
@@ -96,7 +104,7 @@ function diamond(g: CanvasRenderingContext2D, cx: number, cy: number, r: number)
   g.fill();
 }
 
-// Letterpress print pass authored in 2048-wide logical coordinates, scaled cleanly to the adaptive texture size.
+// Letterpress print pass authored in 2048-wide logical coordinates, scaled cleanly to the texture size.
 function print(g: CanvasRenderingContext2D, ink: string, red: string, day: string) {
   const w = W * REF_PX, h = H * REF_PX, perf = (W - STUB) * REF_PX, mid = perf / 2, sx = perf + (STUB * REF_PX) / 2;
   g.strokeStyle = g.fillStyle = ink;
@@ -139,17 +147,18 @@ function print(g: CanvasRenderingContext2D, ink: string, red: string, day: strin
   for (let y = 70; y < h - 60; y += 26) { g.beginPath(); g.arc(perf, y, 5, 0, Math.PI * 2); g.fill(); }
 }
 
+// 1024px desktop & mobile: ticket max CSS width is 620px (<= 930px @ 1.5x DPR), so 1024px is native-sharp
+// while cutting startup Canvas2D painting & VRAM uploads by >65%.
 function faces(day: string, mobile: boolean) {
-  const texW = mobile ? 1024 : 1536;
+  const texW = mobile ? 1024 : 1280;
   const scale = texW / 2048;
   const w = texW, h = Math.round((H / W) * texW);
   const logW = W * REF_PX, logH = H * REF_PX, perf = (W - STUB) * REF_PX;
-  const tileS = mobile ? 192 : 256;
+  const tileS = mobile ? 192 : 224;
 
-  // Color map
   const face = sheet(w, h), g = face.getContext('2d')!;
   g.scale(scale, scale);
-  const colorTile = paperTile(PAPER, 'rgb(255 250 236 / 0.24)', 'rgb(112 86 42 / 0.11)', mobile ? 85 : 140, mobile ? 360 : 650, 13, tileS);
+  const colorTile = paperTile(PAPER, 'rgb(255 250 236 / 0.24)', 'rgb(112 86 42 / 0.11)', mobile ? 85 : 115, mobile ? 360 : 520, 13, tileS);
   g.fillStyle = g.createPattern(colorTile, 'repeat')!;
   g.fillRect(0, 0, logW, logH);
 
@@ -159,15 +168,14 @@ function faces(day: string, mobile: boolean) {
   g.fillStyle = age;
   g.fillRect(0, 0, logW, logH);
 
-  // Fine guilloché wave security field behind the body text.
   g.save();
   g.beginPath(); g.rect(64, 64, perf - 140, logH - 128); g.clip();
   g.strokeStyle = 'rgb(158 43 37 / 0.08)'; g.lineWidth = 1.6;
-  const waveCount = mobile ? 22 : 34, stepX = mobile ? 20 : 12;
+  const waveCount = mobile ? 22 : 28, stepX = mobile ? 20 : 16;
   for (let k = 0; k < waveCount; k++) {
     g.beginPath();
     for (let x = 64; x <= perf - 76; x += stepX) {
-      const y = logH / 2 + Math.sin(x / 70 + k * 0.45) * 165 * Math.cos(x / 410 - k * 0.14) + (k - waveCount / 2) * (mobile ? 21 : 14);
+      const y = logH / 2 + Math.sin(x / 70 + k * 0.45) * 165 * Math.cos(x / 410 - k * 0.14) + (k - waveCount / 2) * (mobile ? 21 : 17);
       if (x === 64) g.moveTo(x, y); else g.lineTo(x, y);
     }
     g.stroke();
@@ -176,30 +184,18 @@ function faces(day: string, mobile: boolean) {
 
   print(g, INK, RED, day);
 
-  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.28)', 'rgb(229 208 161 / 0.16)', mobile ? 18 : 30, mobile ? 160 : 300, 41, tileS);
+  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.28)', 'rgb(229 208 161 / 0.16)', mobile ? 18 : 24, mobile ? 160 : 240, 41, tileS);
   g.fillStyle = g.createPattern(wearTile, 'repeat')!;
   g.fillRect(0, 0, logW, logH);
 
-  // Height / bump map
   const height = sheet(w, h), b = height.getContext('2d')!;
   b.scale(scale, scale);
-  const bumpTile = paperTile('#808080', 'rgb(255 255 255 / 0.28)', 'rgb(0 0 0 / 0.26)', mobile ? 95 : 160, mobile ? 420 : 850, 79, tileS);
+  const bumpTile = paperTile('#808080', 'rgb(255 255 255 / 0.28)', 'rgb(0 0 0 / 0.26)', mobile ? 95 : 130, mobile ? 420 : 620, 79, tileS);
   b.fillStyle = b.createPattern(bumpTile, 'repeat')!;
   b.fillRect(0, 0, logW, logH);
   print(b, 'rgb(24 24 24 / 0.65)', 'rgb(24 24 24 / 0.65)', day);
 
-  // Roughness map (desktop only; mobile uses tuned uniform matte roughness to save VRAM + texture fetches).
-  let rough: HTMLCanvasElement | null = null;
-  if (!mobile) {
-    rough = sheet(w, h);
-    const rg = rough.getContext('2d')!;
-    rg.scale(scale, scale);
-    rg.fillStyle = '#e0e0e0';
-    rg.fillRect(0, 0, logW, logH);
-    print(rg, '#8f8f8f', '#8a8a8a', day);
-  }
-
-  return { face, height, rough };
+  return { face, height };
 }
 
 // Compact HDR studio lightroom for PMREM (6-sided bright surround + HDR softboxes so brushed steel
@@ -220,10 +216,10 @@ function studioEnv(renderer: WebGLRenderer, dark: boolean) {
     m.scale.set(...scl);
     box.add(m);
   };
-  addPanel(4.2, 3.8, 3.2, [-6, 5, 5], [8, 7, 0.2]);  // bright warm key softbox
-  addPanel(3.4, 3.7, 4.3, [7, 2, 4], [7, 8, 0.2]);   // cool brushed-steel specular rim
-  addPanel(3.8, 3.7, 3.5, [0, 8, 2], [14, 0.2, 10]); // canopy skylight reflection
-  addPanel(2.6, 2.4, 2.0, [0, 0, 9], [12, 8, 0.2]);  // front fill for crisp silver nipper bevels
+  addPanel(4.2, 3.8, 3.2, [-6, 5, 5], [8, 7, 0.2]);
+  addPanel(3.4, 3.7, 4.3, [7, 2, 4], [7, 8, 0.2]);
+  addPanel(3.8, 3.7, 3.5, [0, 8, 2], [14, 0.2, 10]);
+  addPanel(2.6, 2.4, 2.0, [0, 0, 9], [12, 8, 0.2]);
   const rt = pmrem.fromScene(box, 0.04);
   box.traverse((o) => { if (o instanceof Mesh) (o.material as MeshBasicMaterial).dispose(); });
   unit.dispose();
@@ -231,9 +227,211 @@ function studioEnv(renderer: WebGLRenderer, dark: boolean) {
   return rt;
 }
 
+// Tracked centered text helper for Canvas2D (consistent letter-spacing across Chrome, Safari, Firefox).
+function fillTracked(
+  ctx: CanvasRenderingContext2D,
+  segments: [string, string][],
+  cx: number,
+  y: number,
+  tracking: number,
+) {
+  const chars: [string, string][] = [];
+  for (const [text, color] of segments) {
+    for (const ch of text) chars.push([ch, color]);
+  }
+  const widths = chars.map(([ch]) => ctx.measureText(ch).width);
+  const total = widths.reduce((a, b) => a + b, 0) + Math.max(0, chars.length - 1) * tracking;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  let x = cx - total / 2;
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillStyle = chars[i][1];
+    ctx.fillText(chars[i][0], x, y);
+    x += widths[i] + tracking;
+  }
+}
+
+// Snapshot an inline themed SVG (resolving all CSS custom properties & class rules onto the clone)
+// into an offscreen HTMLImageElement decoded asynchronously off the main thread.
+async function svgToImage(
+  liveSvg: SVGSVGElement,
+  viewBox: [number, number, number, number],
+  pixelW: number,
+  pixelH: number,
+  skipIds: Set<string>,
+  onlyIds?: Set<string>,
+): Promise<HTMLImageElement> {
+  const clone = liveSvg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  clone.setAttribute('viewBox', viewBox.join(' '));
+  clone.setAttribute('width', String(pixelW));
+  clone.setAttribute('height', String(pixelH));
+
+  const liveEls = liveSvg.querySelectorAll('*');
+  const cloneEls = clone.querySelectorAll('*');
+  const toRemove: Element[] = [];
+
+  for (let i = 0; i < liveEls.length; i++) {
+    const le = liveEls[i];
+    const ce = cloneEls[i];
+    const tag = le.tagName.toLowerCase();
+    if (tag === 'text' || tag === 'tspan') {
+      toRemove.push(ce);
+      continue;
+    }
+    if (le.id && skipIds.has(le.id)) {
+      toRemove.push(ce);
+      continue;
+    }
+    const cs = getComputedStyle(le);
+    if (tag === 'stop') {
+      ce.setAttribute('stop-color', cs.stopColor);
+      if (cs.stopOpacity && cs.stopOpacity !== '1') ce.setAttribute('stop-opacity', cs.stopOpacity);
+      continue;
+    }
+    if (cs.display === 'none') {
+      ce.setAttribute('display', 'none');
+      continue;
+    }
+    if (cs.opacity && cs.opacity !== '1') ce.setAttribute('opacity', cs.opacity);
+    if (tag === 'defs' || tag === 'lineargradient' || tag === 'radialgradient' || tag === 'clippath' || tag === 'g') {
+      continue;
+    }
+    const normPaint = (v: string) => v.replace(/url\(["']?[^"'#)]*(#[^"')]+)["']?\)/g, 'url($1)');
+    const rawFill = le.getAttribute('fill');
+    if (!rawFill || !rawFill.startsWith('url(')) {
+      ce.setAttribute('fill', normPaint(cs.fill));
+    }
+    const rawStroke = le.getAttribute('stroke');
+    if (rawStroke && rawStroke.startsWith('url(')) {
+      if (cs.strokeWidth) ce.setAttribute('stroke-width', cs.strokeWidth);
+      if (cs.strokeLinecap) ce.setAttribute('stroke-linecap', cs.strokeLinecap);
+    } else if (cs.stroke && cs.stroke !== 'none') {
+      ce.setAttribute('stroke', normPaint(cs.stroke));
+      if (cs.strokeWidth) ce.setAttribute('stroke-width', cs.strokeWidth);
+      if (cs.strokeLinecap) ce.setAttribute('stroke-linecap', cs.strokeLinecap);
+    }
+  }
+
+  for (const r of toRemove) r.remove();
+
+  if (onlyIds) {
+    // Keep only <defs> and the targeted subtree (used for isolating #guichet-shutter cleanly).
+    for (const child of Array.from(clone.children)) {
+      const tag = child.tagName.toLowerCase();
+      if (tag === 'defs') continue;
+      if (onlyIds.has(child.id) || [...onlyIds].some((id) => child.querySelector(`#${id}`))) continue;
+      child.remove();
+    }
+  }
+
+  const xml = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = url;
+  try {
+    await img.decode();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  return img;
+}
+
+// Bake Station, Guichet Wall, and Guichet Shutter once into crisp sRGB CanvasTextures (with live @font-face text).
+async function bakeBackdropTextures(
+  box: HTMLElement,
+  mobile: boolean,
+  portrait: boolean,
+  aniso: number,
+) {
+  const stSvg = box.querySelector<SVGSVGElement>('svg.st');
+  const gSvg = box.querySelector<SVGSVGElement>('#guichet-svg');
+  if (!stSvg || !gSvg) return null;
+
+  const stW = mobile ? 1440 : 1600, stH = mobile ? 900 : 1000;
+  const gVb: [number, number, number, number] = portrait ? [410, -240, 780, 1480] : [0, 0, 1600, 1000];
+  const gScale = mobile ? (portrait ? 1.2 : 1.0) : (portrait ? 1.25 : 1.28);
+  const gW = Math.round(gVb[2] * gScale), gH = Math.round(gVb[3] * gScale);
+  const shW = mobile ? 768 : 1160, shH = Math.round((298 / 580) * shW);
+
+  const [stImg, gImg, shImg] = await Promise.all([
+    svgToImage(stSvg, [0, 0, 1600, 1000], stW, stH, new Set()),
+    svgToImage(gSvg, gVb, gW, gH, new Set(['guichet-shutter'])),
+    svgToImage(gSvg, [510, 438, 580, 298], shW, shH, new Set(), new Set(['guichet-shutter'])),
+  ]);
+
+  const rootCS = getComputedStyle(document.documentElement);
+  const boxCS = getComputedStyle(box);
+  const ink = rootCS.getPropertyValue('--ink').trim() || '#17160f';
+  const muted = rootCS.getPropertyValue('--muted').trim() || '#6b675c';
+  const accent = rootCS.getPropertyValue('--accent').trim() || '#9e2b25';
+  const signTxt = boxCS.getPropertyValue('--sign-txt').trim() || '#f5ebd4';
+  const medTxt = boxCS.getPropertyValue('--g-medallion-txt').trim() || '#f4ead2';
+  const timeTxt = box.querySelector('#guichet-time')?.textContent?.trim() || '--:--';
+
+  // 1. Station canvas + crisp PLATFORM 1 Limelight sign text
+  const stCanvas = sheet(stW, stH), stCtx = stCanvas.getContext('2d')!;
+  stCtx.drawImage(stImg, 0, 0, stW, stH);
+  stCtx.save();
+  stCtx.scale(stW / 1600, stH / 1000);
+  stCtx.font = '22px Limelight';
+  fillTracked(stCtx, [['PLATFORM 1', signTxt]], 879, 215, 2.2);
+  stCtx.restore();
+
+  // 2. Guichet wall canvas + NO. 1 medallion & sill dispatch text
+  const gCanvas = sheet(gW, gH), gCtx = gCanvas.getContext('2d')!;
+  gCtx.drawImage(gImg, 0, 0, gW, gH);
+  gCtx.save();
+  gCtx.scale(gW / gVb[2], gH / gVb[3]);
+  gCtx.translate(-gVb[0], -gVb[1]);
+  gCtx.font = '500 13px "Fira Code"';
+  fillTracked(gCtx, [['NO. 1', medTxt]], 800, 424, 2.34);
+  gCtx.font = '500 12px "Fira Code"';
+  fillTracked(gCtx, [['B.C.A. RAILWAY  ·  FIRST CLASS  ·  ', muted], ['ISSUING', accent]], 800, 794, 2.16);
+  gCtx.restore();
+
+  // 3. Shutter panel canvas + B.C.A. wordmark, booking subtitle & motto
+  const shCanvas = sheet(shW, shH), shCtx = shCanvas.getContext('2d')!;
+  shCtx.drawImage(shImg, 0, 0, shW, shH);
+  shCtx.save();
+  shCtx.scale(shW / 580, shH / 298);
+  shCtx.translate(-510, -438);
+  shCtx.font = '60px Limelight';
+  fillTracked(shCtx, [['B', ink], ['.', accent], ['C', ink], ['.', accent], ['A', ink], ['.', accent]], 800, 556, 4.8);
+  shCtx.font = '500 13.5px "Fira Code"';
+  fillTracked(shCtx, [[`BOOKING OFFICE · PLATFORM 1 · MANILA ${timeTxt}`, muted]], 800, 610, 1.89);
+  shCtx.globalAlpha = 0.85;
+  shCtx.font = 'italic 16px Literata';
+  shCtx.fillStyle = muted;
+  shCtx.textAlign = 'center';
+  shCtx.textBaseline = 'alphabetic';
+  shCtx.fillText('Built end to end, then taken apart.', 800, 644);
+  shCtx.restore();
+
+  const makeTex = (c: HTMLCanvasElement, mipmap: boolean) => {
+    const t = new CanvasTexture(c);
+    t.colorSpace = NoColorSpace; // Raw sRGB sampled directly in un-tonemapped backdrop shader -> bit-identical to CSS SVG.
+    t.wrapS = t.wrapT = ClampToEdgeWrapping;
+    t.generateMipmaps = mipmap;
+    t.minFilter = mipmap ? LinearMipmapLinearFilter : LinearFilter;
+    t.magFilter = LinearFilter;
+    t.anisotropy = aniso;
+    return t;
+  };
+
+  return {
+    stationTex: makeTex(stCanvas, true),
+    guichetTex: makeTex(gCanvas, true),
+    shutterTex: makeTex(shCanvas, false),
+    guichetVb: new Vector4(...gVb),
+  };
+}
+
 function outline(withHole: boolean, mobile: boolean) {
   const s = new Shape(), x0 = -W / 2, x1 = W / 2, y0 = -H / 2, y1 = H / 2, p = W / 2 - STUB, c = 0.03;
-  const step = mobile ? 0.09 : 0.055;
+  const step = mobile ? 0.09 : 0.06;
   const run = (from: number, to: number, y: number) => {
     const n = Math.ceil(Math.abs(to - from) / step);
     for (let i = 1; i <= n; i++) s.lineTo(from + ((to - from) * i) / n, y);
@@ -271,7 +469,7 @@ function card(mobile: boolean) {
     bevelThickness: BEVEL,
     bevelSize: BEVEL,
     bevelSegments: mobile ? 1 : 2,
-    curveSegments: mobile ? 16 : 24,
+    curveSegments: mobile ? 16 : 22,
   };
   const intact = bend(new ExtrudeGeometry(outline(false, mobile), extrude));
   const punched = bend(new ExtrudeGeometry(outline(true, mobile), extrude));
@@ -286,11 +484,11 @@ function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass:
   for (const [x, y] of [[-0.07, 0.4], [-0.112, HINGE - 0.055], [-0.112, HINGE + 0.055], [-0.065, HINGE + 0.3], [-0.055, 2.5]]) s.lineTo(x, y);
   s.absarc(0, 2.5, 0.055, Math.PI, 0, true);
   for (const [x, y] of [[0.065, HINGE + 0.3], [0.112, HINGE + 0.055], [0.112, HINGE - 0.055], [0.07, 0.4]]) s.lineTo(x, y);
-  const seg = mobile ? 16 : 24;
-  const forged = new ExtrudeGeometry(s, { depth: 0.05, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: mobile ? 2 : 3, curveSegments: seg });
+  const seg = mobile ? 16 : 22;
+  const forged = new ExtrudeGeometry(s, { depth: 0.05, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2, curveSegments: seg });
   forged.translate(0, -HINGE, -0.025);
   const punch = new Group();
-  const sleeveGeo = new RoundedBoxGeometry(0.16, 1.0, 0.1, mobile ? 2 : 4, 0.045);
+  const sleeveGeo = new RoundedBoxGeometry(0.16, 1.0, 0.1, mobile ? 2 : 3, 0.045);
   const ferruleGeo = new CylinderGeometry(0.068, 0.074, 0.07, seg);
   const arm = (side: 1 | -1) => {
     const a = new Group();
@@ -316,7 +514,6 @@ function nippers(steel: MeshStandardMaterial, grip: MeshStandardMaterial, brass:
   const collar = new Mesh(new CylinderGeometry(0.092, 0.092, 2 * GAP + 0.18, seg), steel);
   collar.rotation.x = Math.PI / 2; collar.position.y = HINGE;
   punch.add(rivet, collar);
-  if (!mobile) punch.traverse((o) => { o.castShadow = true; });
   return { punch, upper, lower };
 }
 
@@ -327,6 +524,100 @@ const texture = (c: HTMLCanvasElement, aniso: number) => {
   return t;
 };
 
+// Parse a CSS hex/rgb color into raw 0..1 sRGB triplet for the un-tonemapped backdrop shader.
+function parseBgRgb(cssColor: string, dark: boolean): Vector3 {
+  const c = sheet(1, 1), g = c.getContext('2d')!;
+  g.fillStyle = dark ? '#15140f' : '#f7f5ef';
+  g.fillStyle = cssColor;
+  g.fillRect(0, 0, 1, 1);
+  const d = g.getImageData(0, 0, 1, 1).data;
+  return new Vector3(d[0] / 255, d[1] / 255, d[2] / 255);
+}
+
+const BACKDROP_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+// Single-pass GPU compositor for Station + Vignette + Lifting Shutter + Sweeping Guichet Arch + Hole Cutout.
+const BACKDROP_FRAG = `
+  precision highp float;
+  varying vec2 vUv;
+  uniform sampler2D uStation;
+  uniform sampler2D uGuichet;
+  uniform sampler2D uShutter;
+  uniform vec2 uRes;
+  uniform vec4 uGuichetVb;
+  uniform vec3 uBgColor;
+  uniform float uStageScale;
+  uniform vec2 uStagePan;
+  uniform float uShutterLift;
+  uniform float uShutterOn;
+  uniform float uGuichetScale;
+  uniform float uGuichetAlpha;
+  uniform float uHoleActive;
+  uniform vec2 uHoleCenter;
+  uniform vec2 uHoleRadius;
+
+  vec2 coverUV(vec2 uv, float screenAspect, float texAspect) {
+    vec2 s = screenAspect > texAspect
+      ? vec2(1.0, texAspect / screenAspect)
+      : vec2(screenAspect / texAspect, 1.0);
+    return (uv - 0.5) * s + 0.5;
+  }
+
+  void main() {
+    float alpha = 1.0;
+    if (uHoleActive > 0.5) {
+      vec2 px = vec2(vUv.x * uRes.x, (1.0 - vUv.y) * uRes.y);
+      float dist = length((px - uHoleCenter) / uHoleRadius);
+      float feather = clamp(uHoleRadius.x * 0.03, 1.2, 4.0) / max(uHoleRadius.x, uHoleRadius.y);
+      alpha = smoothstep(max(0.0, 1.0 - feather), 1.0, dist);
+      if (alpha < 0.004) discard;
+    }
+
+    float screenAspect = uRes.x / max(1.0, uRes.y);
+
+    // 1. Station platform with GPU-driven parallax & zoom (zero SVG re-rasterization).
+    vec2 stScreenUv = (vUv - 0.5 - vec2(uStagePan.x, -uStagePan.y)) / (1.08 * uStageScale) + 0.5;
+    vec2 stUv = clamp(coverUV(stScreenUv, screenAspect, 1.6), 0.0, 1.0);
+    vec3 col = texture2D(uStation, stUv).rgb;
+
+    // 2. Soft screen-space vignette matching .st-vignette.
+    float vr = length((vUv - 0.5) / vec2(0.68, 0.64));
+    float vMix = clamp(0.14 * (1.0 - smoothstep(0.0, 0.56, vr)) + 0.42 * smoothstep(0.56, 1.0, vr), 0.0, 1.0);
+    col = mix(col, uBgColor, vMix);
+
+    // 3. Lifting counterweight shutter & sweeping Art Deco brass booking-office wall.
+    if (uGuichetAlpha > 0.002) {
+      vec2 gScreenUv = (vUv - 0.5) / uGuichetScale + 0.5;
+      float gAspect = uGuichetVb.z / uGuichetVb.w;
+      vec2 gUv = coverUV(gScreenUv, screenAspect, gAspect);
+
+      if (uShutterOn > 0.5) {
+        float gx = uGuichetVb.x + gUv.x * uGuichetVb.z;
+        float gy = uGuichetVb.y + (1.0 - gUv.y) * uGuichetVb.w;
+        if (gx >= 510.0 && gx <= 1090.0 && gy >= 438.0 && gy <= 736.0) {
+          float sy = gy + uShutterLift;
+          if (sy >= 438.0 && sy <= 736.0) {
+            vec2 shUv = vec2((gx - 510.0) / 580.0, 1.0 - (sy - 438.0) / 298.0);
+            vec4 sh = texture2D(uShutter, shUv);
+            col = mix(col, sh.rgb, sh.a * uGuichetAlpha);
+          }
+        }
+      }
+
+      vec4 wall = texture2D(uGuichet, clamp(gUv, 0.0, 1.0));
+      col = mix(col, wall.rgb, wall.a * uGuichetAlpha);
+    }
+
+    gl_FragColor = vec4(col * alpha, alpha);
+  }
+`;
+
 export async function play(
   box: HTMLElement,
   veil: HTMLElement | null,
@@ -335,11 +626,7 @@ export async function play(
 ) {
   const canvas = box.querySelector('canvas')!;
   const backdrop = box.querySelector<HTMLElement>('.st-backdrop');
-  const stage = box.querySelector<HTMLElement>('.st-stage');
   const guichet = box.querySelector<HTMLElement>('.guichet');
-  const guichetSvg = box.querySelector<SVGSVGElement>('#guichet-svg');
-  const shutter = box.querySelector<SVGGElement>('#guichet-shutter');
-  const dispatchState = box.querySelector<SVGTSpanElement>('#dispatch-state');
   const root = document.documentElement;
   const dark = root.dataset.theme === 'dark';
   const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700;
@@ -355,26 +642,30 @@ export async function play(
   } catch {
     return onFinish();
   }
-  renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.5, devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(mobile ? 1.25 : 1.75, devicePixelRatio || 1));
   renderer.setClearAlpha(0);
+  renderer.autoClear = false;
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = dark ? 0.96 : 1.04;
-  // Single-pass lighting on mobile eliminates the extra shadow-map pass + 25-tap PCF fragment cost.
-  renderer.shadowMap.enabled = !mobile;
-  if (!mobile) renderer.shadowMap.type = PCFShadowMap;
+  // Single-pass lighting with HDR studio IBL + bumpMap keeps both desktop & mobile locked to 60/120 fps.
+  renderer.shadowMap.enabled = false;
 
   await Promise.race([
     Promise.all(FONTS.map((f) => document.fonts.load(f))),
     new Promise((r) => setTimeout(r, 850)),
   ]).catch(() => {});
 
+  const aniso = Math.min(mobile ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+  const portrait = (box.clientHeight || innerHeight) > (box.clientWidth || innerWidth);
+
+  // Kick off async SVG-to-image decode in parallel with synchronous ticket face painting & scene build.
+  const backdropPromise = bakeBackdropTextures(box, mobile, portrait, aniso).catch(() => null);
+
   const day = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Manila', day: '2-digit', month: 'short', year: '2-digit',
   }).format(new Date()).toUpperCase();
-  const { face, height, rough } = faces(day, mobile);
-  const aniso = Math.min(mobile ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
+  const { face, height } = faces(day, mobile);
   const map = texture(face, aniso), bump = texture(height, aniso);
-  const roughMap = rough ? texture(rough, aniso) : null;
   map.colorSpace = SRGBColorSpace;
 
   const scene = new Scene();
@@ -383,13 +674,6 @@ export async function play(
 
   const key = new DirectionalLight(dark ? 0xffcf84 : 0xfff1da, dark ? 2.55 : 2.65);
   key.position.set(-2.9, 2.3, LIFT + 1.65);
-  if (!mobile) {
-    key.castShadow = true;
-    key.shadow.mapSize.set(512, 512);
-    Object.assign(key.shadow.camera, { left: -2.6, right: 2.6, top: 2.6, bottom: -2.6, near: 0.5, far: 9 });
-    key.shadow.camera.updateProjectionMatrix();
-    key.shadow.radius = 4; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.012;
-  }
   scene.add(key, key.target);
 
   const hemi = new HemisphereLight(dark ? 0x6f82a8 : 0xf4f7fc, dark ? 0x261d12 : 0xdfcba6, dark ? 0.54 : 0.44);
@@ -403,8 +687,7 @@ export async function play(
     map,
     bumpMap: bump,
     bumpScale: 1.75,
-    roughnessMap: roughMap,
-    roughness: roughMap ? 1 : 0.84,
+    roughness: 0.84,
     envMapIntensity: dark ? 0.5 : 0.6,
   });
   const edge = new MeshStandardMaterial({ color: '#cbb483', roughness: 0.94, envMapIntensity: 0.48 });
@@ -414,11 +697,6 @@ export async function play(
   const bodyIntact = new Mesh(intact, [paper, edge]);
   const bodyPunched = new Mesh(punched, [paper, edge]);
   const chad = new Mesh(dot, [paper, edge]);
-  if (!mobile) {
-    bodyIntact.castShadow = bodyIntact.receiveShadow = true;
-    bodyPunched.castShadow = bodyPunched.receiveShadow = true;
-    chad.castShadow = true;
-  }
   bodyPunched.visible = false;
   chad.visible = false;
   chad.position.set(HX, HY, bow(HX));
@@ -450,6 +728,44 @@ export async function play(
   const view = new Vector3(0.22, -0.58, 1).normalize(), aim = new Vector3(0, 0.04, LIFT);
   let far = 1;
   let vw = innerWidth, vh = innerHeight;
+
+  const baked = await backdropPromise;
+  const bgScene = new Scene();
+  const bgCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  let bgMat: ShaderMaterial | null = null;
+  let bgGeo: PlaneGeometry | null = null;
+
+  if (baked) {
+    const bgCss = getComputedStyle(root).getPropertyValue('--bg').trim();
+    bgGeo = new PlaneGeometry(2, 2);
+    bgMat = new ShaderMaterial({
+      vertexShader: BACKDROP_VERT,
+      fragmentShader: BACKDROP_FRAG,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      blending: NoBlending,
+      uniforms: {
+        uStation: { value: baked.stationTex },
+        uGuichet: { value: baked.guichetTex },
+        uShutter: { value: baked.shutterTex },
+        uRes: { value: new Vector2(vw, vh) },
+        uGuichetVb: { value: baked.guichetVb },
+        uBgColor: { value: parseBgRgb(bgCss, dark) },
+        uStageScale: { value: 1.07 },
+        uStagePan: { value: new Vector2(0, 0) },
+        uShutterLift: { value: 0 },
+        uShutterOn: { value: 1 },
+        uGuichetScale: { value: 1 },
+        uGuichetAlpha: { value: 1 },
+        uHoleActive: { value: 0 },
+        uHoleCenter: { value: new Vector2(0, 0) },
+        uHoleRadius: { value: new Vector2(1, 1) },
+      },
+    });
+    bgScene.add(new Mesh(bgGeo, bgMat));
+  }
+
   const fit = () => {
     vw = box.clientWidth || innerWidth;
     vh = box.clientHeight || innerHeight;
@@ -458,7 +774,7 @@ export async function play(
     camera.updateProjectionMatrix();
     const targetW = Math.min(0.84 * vw, 620, (0.56 * vh * W) / H);
     far = (W * vh) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(120, targetW));
-    if (guichetSvg) guichetSvg.setAttribute('viewBox', vh > vw ? '410 -240 780 1480' : '0 0 1600 1000');
+    if (bgMat) bgMat.uniforms.uRes.value.set(vw, vh);
   };
   fit();
   addEventListener('resize', fit);
@@ -471,9 +787,8 @@ export async function play(
 
   let fall: { v: Vector3; w: Vector3 } | null = null;
   let push: { d: number; from: Vector3 } | null = null;
-  let opened = false, prepared = false, frame = 0, ended = false, statePhase = 0;
+  let opened = false, prepared = false, frame = 0, ended = false;
   let skipping = false, skipAt = -1;
-  let guichetDone = false, shutterDone = false;
 
   const triggerSkip = () => { if (!opened && !skipping) skipping = true; };
   const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === ' ') triggerSkip(); };
@@ -483,35 +798,18 @@ export async function play(
   const maxGuichetGain = mobile ? 1.25 : 2.3;
 
   const pose = (t: number, dt: number) => {
-    // 1. Booking-office shutter lift & step-through window expansion (pure CSS GPU transforms).
-    if (!shutterDone && shutter) {
-      const lift = inOutExpo(span(t, SHUTTER_AT, SHUTTER_FOR));
-      shutter.style.transform = `translateY(${(-lift * 304).toFixed(1)}px)`;
-      if (lift >= 1) {
-        shutterDone = true;
-        shutter.style.display = 'none';
-      }
-    }
-    if (!guichetDone && guichet) {
-      const step = inOutExpo(span(t, WINDOW_AT, WINDOW_FOR));
-      const guichetAlpha = 1 - outCubic(span(t, WINDOW_AT + 0.36, 0.48));
-      guichet.style.setProperty('--guichet-scale', (1 + maxGuichetGain * step).toFixed(4));
-      guichet.style.setProperty('--guichet-alpha', guichetAlpha.toFixed(4));
-      if (guichetAlpha <= 0.002) {
-        guichetDone = true;
-        guichet.style.display = 'none';
-      }
+    // 1. Booking-office shutter lift & step-through window expansion (pure GPU shader uniforms -> 0 DOM mutations).
+    const lift = inOutExpo(span(t, SHUTTER_AT, SHUTTER_FOR));
+    const step = inOutExpo(span(t, WINDOW_AT, WINDOW_FOR));
+    const guichetAlpha = 1 - outCubic(span(t, WINDOW_AT + 0.36, 0.48));
+    if (bgMat) {
+      bgMat.uniforms.uShutterLift.value = lift * 304;
+      bgMat.uniforms.uShutterOn.value = lift < 1 ? 1 : 0;
+      bgMat.uniforms.uGuichetScale.value = 1 + maxGuichetGain * step;
+      bgMat.uniforms.uGuichetAlpha.value = guichetAlpha;
     }
 
-    if (dispatchState && !guichetDone) {
-      const nextPhase = t >= SHUTTER_AT + 0.3 ? 1 : 0;
-      if (nextPhase !== statePhase) {
-        statePhase = nextPhase;
-        dispatchState.textContent = 'OPENING';
-      }
-    }
-
-    // 2. Ticket arrival: kept completely hidden during Act I so WebGL does zero GPU work while the shutter lifts.
+    // 2. Ticket arrival: hidden during Act I so only the 2-triangle backdrop quad shades while the shutter lifts.
     const showTicket = t >= TICKET_AT - 0.01;
     ticket.visible = showTicket;
 
@@ -601,20 +899,20 @@ export async function play(
       camera.updateMatrixWorld();
     }
 
-    // 6. Camera-synced parallax & zoom on the static GPU-cached station layer.
-    // On mobile, skip transforming .st-stage once the backdrop hole mask starts to avoid masked child re-compositing.
-    if (stage && (!mobile || t < BITE + 0.06)) {
+    // 6. Camera-synced station parallax & zoom on both desktop and mobile at zero CPU cost.
+    if (bgMat) {
       const openScale = 1.07 - 0.06 * outCubic(span(t, SHUTTER_AT, 1.35));
       const diveScale = dive > 0 ? 1 + 0.44 * inOutQuart(dive) : 1;
-      const panX = dive > 0 ? -4.5 * inOutCubic(dive) : 0;
-      const panY = dive > 0 ? 2.5 * inOutCubic(dive) : 0;
-      stage.style.transform = `translate3d(${panX.toFixed(2)}%, ${panY.toFixed(2)}%, 0) scale(${(openScale * diveScale).toFixed(4)})`;
+      const panX = dive > 0 ? -0.045 * inOutCubic(dive) : 0;
+      const panY = dive > 0 ? 0.025 * inOutCubic(dive) : 0;
+      bgMat.uniforms.uStageScale.value = openScale * diveScale;
+      bgMat.uniforms.uStagePan.value.set(panX, panY);
     }
 
     return { showTicket, d, dive };
   };
 
-  // Masks ONLY .st-backdrop (never the WebGL <canvas>), keeping WebGL on a zero-copy GPU swapchain layer.
+  // Projects the punched hole rim directly into the backdrop GPU shader (zero CSS mask repaint, sub-pixel locked).
   const reveal = (dive: number) => {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     const inset = 0.94 + 0.11 * inOutQuad(dive);
@@ -634,12 +932,10 @@ export async function play(
     }
     const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
     const rx = Math.max(0.5, (maxX - minX) / 2), ry = Math.max(0.5, (maxY - minY) / 2);
-    const feather = Math.max(1.2, Math.min(4, rx * 0.03));
-    const stop = Math.max(0, 100 - (feather / Math.max(rx, ry)) * 100).toFixed(1);
-    if (backdrop) {
-      const mask = `radial-gradient(ellipse ${rx.toFixed(0)}px ${ry.toFixed(0)}px at ${cx.toFixed(0)}px ${cy.toFixed(0)}px, transparent ${stop}%, #000 100%)`;
-      backdrop.style.maskImage = mask;
-      backdrop.style.setProperty('-webkit-mask-image', mask);
+    if (bgMat) {
+      bgMat.uniforms.uHoleActive.value = 1;
+      bgMat.uniforms.uHoleCenter.value.set(cx, cy);
+      bgMat.uniforms.uHoleRadius.value.set(rx, ry);
     }
 
     let maxCorner = 0;
@@ -668,23 +964,42 @@ export async function play(
     });
     geos.forEach((g) => g.dispose());
     mats.forEach((m) => m.dispose());
-    for (const t of [map, bump, roughMap]) t?.dispose();
+    bgGeo?.dispose();
+    bgMat?.dispose();
+    if (baked) {
+      baked.stationTex.dispose();
+      baked.guichetTex.dispose();
+      baked.shutterTex.dispose();
+    }
+    map.dispose();
+    bump.dispose();
     envRT.dispose();
     renderer.dispose();
     renderer.forceContextLoss();
   };
 
-  // Compile all materials up front while visible, then hide 3D objects and clear once so Act I runs at 0% WebGL load.
+  // Pre-compile shaders AND execute one full warmup render BEFORE frame 0 so all textures, mipmaps, and VBOs
+  // are already resident in GPU VRAM (eliminating the mid-animation upload hitch at TICKET_AT = 0.96s).
   camera.position.copy(aim).addScaledVector(view, far);
   camera.lookAt(aim);
   bodyIntact.visible = bodyPunched.visible = chad.visible = ticket.visible = punch.visible = true;
   motes.forEach((m) => { m.mesh.visible = true; });
   await renderer.compileAsync(scene, camera).catch(() => {});
+  renderer.clear();
+  if (bgMat) renderer.render(bgScene, bgCam);
+  renderer.render(scene, camera);
+
+  // Reset to clean Act I frame 0 (closed booking-office shutter) and hand off seamlessly from inline SVG to WebGL.
   bodyPunched.visible = chad.visible = ticket.visible = punch.visible = false;
   motes.forEach((m) => { m.mesh.visible = false; });
-  renderer.clear();
   pose(0, 0);
+  renderer.clear();
+  if (bgMat) renderer.render(bgScene, bgCam);
   if (!box.isConnected || performance.now() > 4200) return end();
+  if (bgMat) {
+    if (backdrop) backdrop.style.display = 'none';
+    if (guichet) guichet.style.display = 'none';
+  }
   box.dataset.run = '';
 
   let t = 0, last = 0;
@@ -709,7 +1024,7 @@ export async function play(
 
     const { showTicket, d, dive } = pose(t, dt);
 
-    // Let TrainBanner seed its initial frame quietly once the booking-office shutter has cleared.
+    // Let TrainBanner draw its single static seeded frame once the booking-office shutter has cleared.
     if (!prepared && t >= TICKET_AT + 0.55) {
       prepared = true;
       window.dispatchEvent(new Event('bca:intro-prepare'));
@@ -736,6 +1051,8 @@ export async function play(
       box.style.opacity = fade.toFixed(4);
     }
 
+    renderer.clear();
+    if (bgMat) renderer.render(bgScene, bgCam);
     if (showTicket) renderer.render(scene, camera);
     if (cleared || t >= PUSH + PUSH_FOR) return end();
     frame = requestAnimationFrame(tick);

@@ -149,10 +149,10 @@ const external = (href: string) => !href.startsWith('mailto:');
       import Lenis from 'lenis';
       import 'lenis/dist/lenis.css';
       const lenis = new Lenis({ autoRaf: true, autoToggle: true, allowNestedScroll: true, prevent: (node) => node.nodeName === 'DIALOG' });
-      // Hold smooth scroll while the home intro is covering the page, then release cleanly when it opens.
-      if (document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened')) {
+      // Hold smooth scroll while the home intro is covering the page, then release cleanly when it finishes.
+      if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset)) {
         lenis.stop();
-        window.addEventListener('bca:intro-open', () => lenis.start(), { once: true });
+        window.addEventListener('bca:intro-done', () => lenis.start(), { once: true });
       }
     </script>
     <script is:inline>
@@ -163,6 +163,7 @@ const external = (href: string) => !href.startsWith('mailto:');
       const short = new Intl.DateTimeFormat('en-US', { timeZone: clock.dataset.tz, timeStyle: 'short' });
       const pillClock = document.querySelector('.top .clk');
       const tick = () => {
+        if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset) && clock.textContent) return;
         const now = new Date();
         clock.textContent = `${fmt.format(now)} ${zone.formatToParts(now).find((p) => p.type === 'timeZoneName').value.replace('GMT', 'UTC')}`;
         clock.dateTime = now.toISOString();
@@ -170,6 +171,7 @@ const external = (href: string) => !href.startsWith('mailto:');
       };
       tick();
       setInterval(tick, 1000);
+      window.addEventListener('bca:intro-done', tick, { once: true });
 
       new IntersectionObserver(([e]) => document.querySelector('.rail').classList.toggle('away', e.isIntersecting))
         .observe(document.querySelector('footer'));
@@ -272,6 +274,7 @@ const external = (href: string) => !href.startsWith('mailto:');
       var(--beam), var(--beam-edge) 50%, transparent 72%, var(--beam-dark));
   }
   .flashlight.on { opacity: 1; }
+  :root.stamping:not([data-intro-done]) .flashlight { display: none; }
 
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }

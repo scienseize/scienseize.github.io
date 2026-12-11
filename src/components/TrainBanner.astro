@@ -265,13 +265,13 @@ import { site } from '../site';
     return Math.abs(fx - (i + 0.2 + 0.6 * hash(i, 11)) * gap) < CELL * 1.1 ? 0.95 : 0; // spaced not quite evenly
   };
 
-  const scene = (x: number, y: number) => {
+  const scene = (x: number, y: number, hills: number) => {
     const l = lamp(x, y);
-    return l >= 0 ? l : landscape(x, y) * halo;
+    return l >= 0 ? l : landscape(x, y, hills) * halo;
   };
 
-  const landscape = (x: number, y: number) => {
-    const hills = hillsAt(x), gx = x + ox, hx = x + ox * 0.15; // ground and hill x, rolling past
+  const landscape = (x: number, y: number, hills: number) => {
+    const gx = x + ox, hx = x + ox * 0.15; // ground and hill x, rolling past
     // The track, in dot cells: a sleeper every 4 cells, and a rail at least one dot row thick.
     const railHalf = Math.max(1.6 * s, CELL * 0.45), sleeper = y > rail && y < rail + Math.max(6 * s, CELL * 1.8) && gx % (4 * CELL) < 1.5 * CELL;
     // Poles and firs: dark against the day and dusk sky, moonlit (light) against the night hills.
@@ -443,15 +443,41 @@ import { site } from '../site';
     }
   };
 
-  const draw = () => {
-    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  // Draws the full halftone banner, or a horizontal row band [rowStart, rowEnd) for zero-jank progressive seeding.
+  const drawBand = (rowStart = 0, rowEnd = Infinity) => {
+    const rowH = CELL * 0.866; // offset rows: dots sit on a 60° screen, like a printed halftone
+    const totalRows = Math.ceil((H + CELL - rowH / 2) / rowH) + 1;
+    const end = Math.min(totalRows, rowEnd);
+    if (rowStart === 0) {
+      ctx.fillStyle = PAPER;
+      ctx.fillRect(0, 0, W, H);
+    }
     ctx.fillStyle = INK; ctx.beginPath();
     const lampX = tx + 6 * s, lampY = rail - 56 * s; // where the headlamp beam starts
-    const rowH = CELL * 0.866; // offset rows: dots sit on a 60° screen, like a printed halftone
-    for (let j = 0, y = rowH / 2; y < H + CELL; j++, y += rowH) {
-      for (let x = (j % 2) * CELL / 2; x < W + CELL; x += CELL) {
+    // Precompute hills once per column (even & odd staggered x) and smoke bounds once per frame.
+    const cols = Math.ceil((W + CELL) / CELL) + 1;
+    const hillsEven = new Float32Array(cols), hillsOdd = new Float32Array(cols);
+    for (let i = 0; i < cols; i++) {
+      hillsEven[i] = hillsAt(i * CELL);
+      hillsOdd[i] = hillsAt(i * CELL + CELL * 0.5);
+    }
+    let smMinX = Infinity, smMaxX = -Infinity, smMinY = Infinity, smMaxY = -Infinity;
+    for (const p of puffs) {
+      const reach = (p.r0 + p.age * 13 * s) * 1.6;
+      if (p.x - reach < smMinX) smMinX = p.x - reach;
+      if (p.x + reach > smMaxX) smMaxX = p.x + reach;
+      if (p.y - reach < smMinY) smMinY = p.y - reach;
+      if (p.y + reach > smMaxY) smMaxY = p.y + reach;
+    }
+    for (let j = rowStart; j < end; j++) {
+      const y = rowH / 2 + j * rowH;
+      if (y >= H + CELL) break;
+      const odd = j & 1;
+      const hillsRow = odd ? hillsOdd : hillsEven;
+      const smokeY = y >= smMinY && y <= smMaxY;
+      for (let i = 0, x = odd * CELL * 0.5; x < W + CELL; i++, x += CELL) {
         let d = fence(x, y);
-        if (!d) { const base = train(x, y); d = base >= 0 ? base : scene(x, y); }
+        if (!d) { const base = train(x, y); d = base >= 0 ? base : scene(x, y, hillsRow[i]); }
         if ((night || dusk) && x > lampX) { // the headlamp beam: a cone that fans down onto the rail ahead, fading with distance
           const dx = x - lampX, slope = (y - lampY) / dx, reach = W * 0.5;
           if (dx < reach && slope > -0.06 && slope < 0.42) {
@@ -459,8 +485,8 @@ import { site } from '../site';
             d *= 1 - (night ? 0.85 : 0.5) * (1 - dx / reach) * edge; // fainter at dusk, while there is still light
           }
         }
-        const sm = smoke(x, y);
-        d = night ? d * (1 - sm) : d + sm * (1 - d); // by day smoke is ink; by night, steam lit by the moon
+        const sm = smokeY && x >= smMinX && x <= smMaxX ? smoke(x, y) : 0;
+        if (sm) d = night ? d * (1 - sm) : d + sm * (1 - d); // by day smoke is ink; by night, steam lit by the moon
         for (const k of sparks) { // sparks glow: clear paper, shrinking as they cool
           const kx = x - k.x, ky = y - k.y;
           if (Math.abs(kx) < 5 && Math.abs(ky) < 5 && kx * kx + ky * ky < (4.5 * (1 - 0.5 * k.age / k.life)) ** 2) d = 0;
@@ -471,8 +497,10 @@ import { site } from '../site';
       }
     }
     ctx.fill();
-    flag();
+    if (end >= totalRows) flag();
+    return end >= totalRows;
   };
+  const draw = () => { drawBand(0, Infinity); };
 
   // A small Philippine flag on a staff on the cab roof, for where I am. It is the one spot of color on the
   // print, drawn sharp over the dots, and it streams back in the wind with a ripple that grows toward the
@@ -503,13 +531,35 @@ import { site } from '../site';
     ctx.fill();
   };
 
-  const holding = () => document.documentElement.classList.contains('stamping') && !document.documentElement.classList.contains('opened');
-  let seeded = false;
+  const holding = () => document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset);
+  let seeded = false, stepped = false, seedRaf = 0;
+  const runSteps = () => {
+    if (stepped) return;
+    stepped = true;
+    for (let i = 0; i < (calm ? 180 : 90); i++) step(1 / 30);
+  };
   const seed = () => {
+    if (seedRaf) { cancelAnimationFrame(seedRaf); seedRaf = 0; }
     if (seeded) return;
     seeded = true;
-    for (let i = 0; i < (calm ? 180 : 90); i++) step(1 / 30);
+    runSteps();
     draw();
+  };
+  // Paints the initial static banner in 6 tiny ~2ms row bands during the intro so desktop never drops a frame.
+  const seedProgressive = () => {
+    if (seeded || seedRaf) return;
+    runSteps();
+    let row = 0;
+    const chunk = 7;
+    const next = () => {
+      seedRaf = 0;
+      if (seeded) return;
+      const done = drawBand(row, row + chunk);
+      row += chunk;
+      if (done) seeded = true;
+      else seedRaf = requestAnimationFrame(next);
+    };
+    seedRaf = requestAnimationFrame(next);
   };
 
   resize();
@@ -518,6 +568,7 @@ import { site } from '../site';
   const clock = document.querySelector<HTMLTimeElement>('.hero-time')!;
   const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: hero.dataset.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const tick = () => {
+    if (holding() && clock.textContent) return;
     clock.textContent = hhmm.format(new Date());
     const was = phase; setPhase(); if (was !== phase && seeded) draw();
   };
@@ -557,8 +608,8 @@ import { site } from '../site';
     new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && !holding()) start(); }).observe(canvas);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !holding()) start(); });
     if (holding()) {
-      window.addEventListener('bca:intro-prepare', seed, { once: true });
-      window.addEventListener('bca:intro-open', start, { once: true });
+      window.addEventListener('bca:intro-prepare', seedProgressive, { once: true });
+      window.addEventListener('bca:intro-done', start, { once: true });
     } else {
       start();
     }

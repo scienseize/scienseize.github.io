@@ -279,7 +279,7 @@
           <clipPath id="guichet-lower">
             <rect x="508" y="438" width="584" height="298"/>
           </clipPath>
-          <linearGradient id="g-brass" x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id="g-brass" gradientUnits="userSpaceOnUse" x1="454" y1="260" x2="1146" y2="760">
             <stop offset="0" class="g-brass0"/>
             <stop offset="0.5" class="g-brass1"/>
             <stop offset="1" class="g-brass2"/>
@@ -421,7 +421,7 @@
 <style>
   .ticket3d, .ticket-veil { display: none; }
 
-  :global(html.stamping:not(.opened)) { overflow: hidden; }
+  :global(html.stamping:not([data-intro-done])) { overflow: hidden; }
 
   :global(html.stamping) .ticket-veil {
     display: block; position: fixed; inset: 0; z-index: 89; pointer-events: none;
@@ -647,12 +647,15 @@
      just as the punched aperture glides open across the viewport. */
   :global(html.stamping .top) {
     animation: set-down 0.78s cubic-bezier(0.16, 1, 0.3, 1) 0.06s both paused;
+    will-change: transform, opacity;
   }
   :global(html.stamping .rail) {
     animation: set-rail 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both paused;
+    will-change: transform, opacity;
   }
   :global(html.stamping .intro > *) {
     animation: set-up 0.82s cubic-bezier(0.16, 1, 0.3, 1) var(--at, 0s) both paused;
+    will-change: transform, opacity;
   }
   :global(html.stamping .intro > :first-child) {
     animation-name: set-banner;
