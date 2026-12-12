@@ -293,12 +293,16 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
 
     // The greeting soaks into the newsprint like fresh ink: the old words fade out, then each part of the
     // new greeting comes in from a blur and sharpens, the part after Bill a moment later.
-    const soak = async (parts: HTMLElement[], texts: string[]) => {
-      if (calm) return parts.forEach((p, i) => (p.textContent = texts[i]));
-      const fades = parts.map((p) => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }));
-      await Promise.all(fades.map((f) => f.finished));
+    const soak = async () => {
+      const greeting = nextHello(), parts = [pre, post];
+      const fades = calm ? [] : parts.map((p) => p.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }));
+      if (!calm) await Promise.all(fades.map((f) => f.finished));
+      // Swap text and language together to avoid laying out the outgoing script with new fallback fonts.
+      hello.lang = greeting.lang;
+      pre.textContent = greeting.pre;
+      post.textContent = greeting.post;
+      if (calm) return;
       parts.forEach((p, i) => {
-        p.textContent = texts[i];
         p.animate(
           [{ opacity: 0, filter: 'blur(6px)' }, { opacity: 0.6, filter: 'blur(1.5px)', offset: 0.5 }, { opacity: 1, filter: 'none' }],
           { duration: 800, delay: i * 120, easing: 'ease-out', fill: 'backwards' },
@@ -316,9 +320,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
         el.dataset.look = String(nextLook());
         scramble(el, nextWord());
       } else {
-        const greeting = nextHello();
-        hello.lang = greeting.lang;
-        soak([pre, post], [greeting.pre, greeting.post]);
+        soak();
       }
     }, 1750);
     if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset)) {
@@ -550,6 +552,8 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   .hello { margin: 0; font: 600 clamp(36px, 8vw, 48px)/1.2 var(--serif); white-space: nowrap; overflow-x: clip; }  /* The name: the B from the logo (Limelight, in ink), then "ill" in the accent. */
   .name { color: var(--accent); }
   .name .b { font-family: var(--deco); font-weight: 400; color: var(--ink); }
+  /* Skip the slow first-use fallback search for Thai in the Latin-only Literata files. */
+  .hello:lang(th) .pre { font-family: Thonburi, Tahoma, 'Noto Sans Thai', sans-serif; }
   .tagline { font: 20px var(--serif); margin: 4px 0 22px; color: var(--muted); }
   /* Intro links lean in slightly on hover, like a word under a magnifying glass. */
   .intro p > a {
