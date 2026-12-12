@@ -2,10 +2,7 @@
 // an Art Deco brass booking-office shutter (Guichet No. 1) lifts to unveil a richly colored Heritage Express
 // station platform, the arched window sweeps past you as a micro-beveled railway ticket slides into poise,
 // a forged steel conductor's punch bites the stub, and the camera dives cleanly through the hole into the page.
-// Engineered for locked 60/120 fps on both desktop Retina and mobile: the station platform, lifting shutter,
-// expanding booking-office arch, vignette, and expanding hole cutout are baked once into GPU textures and
-// composited in a single 2-triangle WebGL shader pass alongside the 3D ticket — zero per-frame DOM layouts,
-// zero SVG re-rasterization, zero CSS mask-image repaints, and pre-warmed VRAM before frame 0.
+// Bake the station, arch and shutter once. A single background pass composites all three with the aperture.
 import {
   BackSide, BoxGeometry, CanvasTexture, ClampToEdgeWrapping, Color, CylinderGeometry, DirectionalLight,
   ExtrudeGeometry, Group, HemisphereLight, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
@@ -16,7 +13,7 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Printed Edmondson ticket palette — stays true card stock in both themes, lit differently by day and night.
-const PAPER = '#e5d0a1', INK = '#26221c', RED = '#9e2b25';
+const PAPER = '#e1d3b5', INK = '#142e40', RED = '#972c27';
 const W = 2.28, H = 1.2, T = 0.022, BEVEL = 0.0022;
 const STUB = 0.56, NOTCH = 0.045, R = 0.056;
 const HX = W / 2 - STUB / 2, HY = H / 2 - 0.25;
@@ -104,47 +101,100 @@ function diamond(g: CanvasRenderingContext2D, cx: number, cy: number, r: number)
   g.fill();
 }
 
-// Letterpress print pass authored in 2048-wide logical coordinates, scaled cleanly to the texture size.
-function print(g: CanvasRenderingContext2D, ink: string, red: string, day: string) {
-  const w = W * REF_PX, h = H * REF_PX, perf = (W - STUB) * REF_PX, mid = perf / 2, sx = perf + (STUB * REF_PX) / 2;
-  g.strokeStyle = g.fillStyle = ink;
-  g.lineWidth = 8;
-  g.strokeRect(44, 44, perf - 100, h - 88);
-  g.strokeRect(perf + 56, 44, w - perf - 100, h - 88);
-  g.lineWidth = 2.4;
-  g.strokeRect(64, 64, perf - 140, h - 128);
-  g.strokeRect(perf + 76, 64, w - perf - 140, h - 128);
-
-  g.fillStyle = red;
-  for (const [cx, cy] of [[86, 86], [perf - 98, 86], [86, h - 86], [perf - 98, h - 86]]) diamond(g, cx, cy, 8);
-
-  const parts: [string, string][] = [['B', ink], ['.', red], ['C', ink], ['.', red], ['A', ink], ['.', red], [' RAILWAY', ink]];
-  g.font = '150px Limelight';
-  const full = g.measureText(parts.map((p) => p[0]).join('')).width;
-  const size = Math.min(150, (150 * (perf - 280)) / full);
-  g.font = `${size}px Limelight`; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  let x = mid - (full * size) / 150 / 2;
-  for (const [s, c] of parts) { g.fillStyle = c; g.fillText(s, x, 270); x += g.measureText(s).width; }
-
+// Letterpress artwork in 2048-wide logical coordinates. The same plate indents the bump map.
+function print(g: CanvasRenderingContext2D, ink: string, red: string, stock: string, day: string) {
+  const w = W * REF_PX, h = H * REF_PX, perf = (W - STUB) * REF_PX, mid = perf / 2, sx = (perf + w) / 2;
+  const type = (text: string, x: number, y: number, font: string, color = ink) => {
+    g.font = font;
+    g.fillStyle = color;
+    g.fillText(text, x, y);
+  };
+  const ring = (r: number, width: number) => {
+    g.lineWidth = width;
+    g.beginPath();
+    g.arc(0, 0, r, 0, 2 * Math.PI);
+    g.stroke();
+  };
+  g.save();
   g.textAlign = 'center';
-  g.fillStyle = red; g.font = '58px "Special Elite"'; g.fillText('— ADMIT ONE —', mid, 370);
-  g.fillStyle = ink; g.fillRect(150, 420, perf - 300, 3);
-  g.fillStyle = red; diamond(g, mid, 421.5, 9);
+  g.textBaseline = 'alphabetic';
+  g.strokeStyle = g.fillStyle = ink;
+  g.lineWidth = 9;
+  g.strokeRect(44, 44, perf - 100, h - 88);
+  g.lineWidth = 3;
+  g.strokeRect(62, 62, perf - 136, h - 124);
+  g.fillRect(62, 62, perf - 136, 232);
+  // Knock the lettering out of the ink rather than adding another layer of pigment.
+  g.fillStyle = stock;
+  g.font = '144px Limelight';
+  g.fillText('B.C.A. RAILWAY', mid, 229, perf - 290);
+  for (const x of [112, perf - 124]) {
+    diamond(g, x, 178, 17);
+    g.fillRect(x - 2, 96, 4, 45);
+    g.fillRect(x - 2, 215, 4, 45);
+  }
+  g.fillStyle = red;
+  g.fillRect(62, 306, perf - 136, 6);
+  g.font = '500 52px "Fira Code"';
+  fillTracked(g, [['FIRST CLASS', red]], mid, 408, 11);
+  for (const x of [130, 1060]) {
+    g.fillRect(x, 380, 346, 5);
+    g.fillRect(x + 36, 393, 274, 3);
+    diamond(g, x + 173, 382, 14);
+  }
 
-  g.fillStyle = ink; g.font = '72px "Special Elite"'; g.textAlign = 'left';
-  g.fillText('FROM  ANYWHERE', 130, 580); g.fillText('TO    BILL', 130, 690);
-  g.textAlign = 'right'; g.font = '60px "Special Elite"';
-  g.fillText('FIRST CLASS', perf - 130, 580);
-  g.fillStyle = red; g.fillText('No 2607', perf - 130, 690);
-  g.fillStyle = ink; g.textAlign = 'center'; g.font = '30px "Special Elite"';
-  g.fillText('ISSUED SUBJECT TO THE CONDITIONS OF THE LINE  ·  NOT TRANSFERABLE', mid, h - 120);
+  g.textAlign = 'left';
+  type('FROM', 130, 579, '500 47px "Fira Code"');
+  type('TO', 130, 741, '500 47px "Fira Code"');
+  type('ANYWHERE', 325, 590, '112px "Special Elite"');
+  type('BILL', 325, 752, '112px "Special Elite"');
+  g.fillRect(130, 626, 815, 3);
+  g.fillRect(130, 787, 815, 3);
+  g.textAlign = 'center';
+  type('ADMIT ONE', 350, 908, '64px Limelight');
+  type('No 2607', 1208, 908, '72px "Special Elite"', red);
+  type('ISSUED SUBJECT TO THE CONDITIONS OF THE LINE  ·  NOT TRANSFERABLE', mid, 978, '500 31px "Fira Code"');
 
-  g.font = '56px Limelight'; g.fillText('B.C.A.R.', sx, 430);
-  g.font = '52px "Special Elite"'; g.fillText('GOOD FOR', sx, 590); g.fillText('ONE VISIT', sx, 660);
-  g.fillStyle = red; g.font = '44px "Special Elite"'; g.fillText('No 2607', sx, 790);
-  g.fillStyle = ink; g.font = '500 36px "Fira Code"'; g.fillText(day, sx, h - 120);
+  // Slightly skewed station dater, with a broken inner ring across the date slug.
+  g.save();
+  g.translate(1218, 637);
+  g.rotate(-0.18);
+  g.strokeStyle = g.fillStyle = red;
+  ring(177, 9);
+  ring(161, 3);
+  g.lineWidth = 4;
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.arc(0, 0, 129, side * Math.PI / 2 - 1.13, side * Math.PI / 2 + 1.13);
+    g.stroke();
+    g.fillRect(-148, side * 54 - 3, 296, 6);
+  }
+  type('MANILA', 0, -75, '42px "Special Elite"', red);
+  type(day, 0, 21, '50px "Special Elite"', red);
+  type('P · 1', 0, 106, '44px "Special Elite"', red);
+  g.restore();
 
-  for (let y = 70; y < h - 60; y += 26) { g.beginPath(); g.arc(perf, y, 5, 0, Math.PI * 2); g.fill(); }
+  // Counterfoil, centred on the actual die so the printed target survives the punch.
+  g.strokeStyle = red;
+  g.lineWidth = 7;
+  g.strokeRect(perf + 56, 44, w - perf - 100, h - 88);
+  g.save();
+  g.translate(sx, (H / 2 - HY) * REF_PX);
+  ring(100, 3);
+  ring(86, 5);
+  g.restore();
+  g.fillStyle = red;
+  g.fillRect(perf + 56, 388, w - perf - 100, 144);
+  type('B.C.A.R.', sx, 488, '72px Limelight', stock);
+  type('GOOD FOR', sx, 657, '61px "Special Elite"');
+  type('ONE VISIT', sx, 738, '61px "Special Elite"');
+  type('No 2607', sx, 865, '60px "Special Elite"', red);
+  type(day, sx, 977, '500 40px "Fira Code"');
+  g.fillStyle = ink;
+  for (let y = 70; y < h - 60; y += 30) {
+    g.beginPath(); g.arc(perf, y, 6, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
 }
 
 // 1536px on both desktop and mobile keeps fine print razor-sharp even as the camera plunges through the stub,
@@ -164,13 +214,13 @@ function faces(day: string, mobile: boolean) {
 
   const age = g.createRadialGradient(logW / 2, logH / 2, logH * 0.28, logW / 2, logH / 2, logW * 0.62);
   age.addColorStop(0, 'rgb(120 85 30 / 0)');
-  age.addColorStop(1, 'rgb(116 80 28 / 0.24)');
+  age.addColorStop(1, 'rgb(106 67 22 / 0.37)');
   g.fillStyle = age;
   g.fillRect(0, 0, logW, logH);
 
   g.save();
   g.beginPath(); g.rect(64, 64, perf - 140, logH - 128); g.clip();
-  g.strokeStyle = 'rgb(158 43 37 / 0.08)'; g.lineWidth = 1.6;
+  g.strokeStyle = 'rgb(37 76 86 / 0.17)'; g.lineWidth = 1.6;
   const waveCount = mobile ? 22 : 28, stepX = mobile ? 20 : 16;
   for (let k = 0; k < waveCount; k++) {
     g.beginPath();
@@ -182,9 +232,21 @@ function faces(day: string, mobile: boolean) {
   }
   g.restore();
 
-  print(g, INK, RED, day);
+  print(g, INK, RED, PAPER, day);
 
-  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.28)', 'rgb(229 208 161 / 0.16)', mobile ? 18 : 24, mobile ? 160 : 240, 41, tileS);
+  // A pressed fold and a rolled edge catch the light either side of the tear line.
+  const crease = g.createLinearGradient(perf - 65, 0, perf + 52, 0);
+  crease.addColorStop(0, 'rgba(96,56,20,0)');
+  crease.addColorStop(0.52, 'rgba(96,56,20,0.24)');
+  crease.addColorStop(0.6, 'rgba(255,248,225,0.48)');
+  crease.addColorStop(1, 'rgba(255,248,225,0)');
+  g.fillStyle = crease;
+  g.fillRect(perf - 65, 0, 117, logH);
+  g.strokeStyle = 'rgba(102,60,22,0.3)';
+  g.lineWidth = 14;
+  g.strokeRect(0, 0, logW, logH);
+
+  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.45)', 'rgb(229 208 161 / 0.16)', mobile ? 18 : 24, mobile ? 340 : 460, 41, tileS);
   g.fillStyle = g.createPattern(wearTile, 'repeat')!;
   g.fillRect(0, 0, logW, logH);
 
@@ -193,19 +255,19 @@ function faces(day: string, mobile: boolean) {
   const bumpTile = paperTile('#808080', 'rgb(255 255 255 / 0.28)', 'rgb(0 0 0 / 0.26)', mobile ? 95 : 130, mobile ? 420 : 620, 79, tileS);
   b.fillStyle = b.createPattern(bumpTile, 'repeat')!;
   b.fillRect(0, 0, logW, logH);
-  print(b, 'rgb(24 24 24 / 0.65)', 'rgb(24 24 24 / 0.65)', day);
+  print(b, 'rgb(24 24 24 / 0.65)', 'rgb(24 24 24 / 0.65)', '#808080', day);
 
   return { face, height };
 }
 
 // Compact HDR studio lightroom for PMREM (6-sided bright surround + HDR softboxes so brushed steel
 // and brass gleam brightly without importing RoomEnvironment's heavy geometry).
-function studioEnv(renderer: WebGLRenderer, dark: boolean) {
+function studioEnv(renderer: WebGLRenderer) {
   const pmrem = new PMREMGenerator(renderer);
   const box = new Scene();
   const unit = new BoxGeometry(1, 1, 1);
   const room = new Mesh(unit, new MeshBasicMaterial({
-    color: new Color().setRGB(dark ? 0.55 : 0.78, dark ? 0.52 : 0.76, dark ? 0.48 : 0.72),
+    color: new Color().setRGB(0.09, 0.12, 0.16),
     side: BackSide,
   }));
   room.scale.set(24, 24, 24);
@@ -217,10 +279,11 @@ function studioEnv(renderer: WebGLRenderer, dark: boolean) {
     box.add(m);
   };
   addPanel(4.2, 3.8, 3.2, [-6, 5, 5], [8, 7, 0.2]);
-  addPanel(3.4, 3.7, 4.3, [7, 2, 4], [7, 8, 0.2]);
-  addPanel(3.8, 3.7, 3.5, [0, 8, 2], [14, 0.2, 10]);
-  addPanel(2.6, 2.4, 2.0, [0, 0, 9], [12, 8, 0.2]);
-  const rt = pmrem.fromScene(box, 0.04);
+  addPanel(3.4, 3.7, 4.3, [7, 2, 4], [4, 8, 0.2]);
+  addPanel(3.8, 3.7, 3.5, [0, 8, 2], [14, 0.2, 5]);
+  addPanel(2.6, 2.4, 2.0, [-2, 0, 9], [1.8, 12, 0.2]);
+  // The steel is the smoothest surface at roughness 0.26. A 64px face resolves down to 0.11.
+  const rt = pmrem.fromScene(box, 0.04, 0.1, 100, { size: 64 });
   box.traverse((o) => { if (o instanceof Mesh) (o.material as MeshBasicMaterial).dispose(); });
   unit.dispose();
   pmrem.dispose();
@@ -352,12 +415,13 @@ async function bakeBackdropTextures(
   if (!stSvg || !gSvg) return null;
 
   const portrait = vh > vw;
+  const stationOffset = stSvg.viewBox.baseVal.x;
   const stVb: [number, number, number, number] = portrait
     ? (() => {
         const vbW = Math.min(1600, Math.max(660, Math.ceil(1000 * (vw / Math.max(1, vh)) * 1.38)));
-        return [(1600 - vbW) / 2, 0, vbW, 1000];
+        return [stationOffset + (1600 - vbW) / 2, 0, vbW, 1000];
       })()
-    : [0, 0, 1600, 1000];
+    : [stationOffset, 0, 1600, 1000];
   const stH = portrait ? 1920 : 1280;
   const stW = Math.round((stVb[2] / stVb[3]) * stH);
 
@@ -388,7 +452,7 @@ async function bakeBackdropTextures(
   stCtx.scale(stW / stVb[2], stH / stVb[3]);
   stCtx.translate(-stVb[0], -stVb[1]);
   stCtx.font = '22px Limelight';
-  fillTracked(stCtx, [['PLATFORM 1', signTxt]], 879, 215, 2.2);
+  fillTracked(stCtx, [['PLATFORM 1', signTxt]], 879 + stationOffset, 215, 2.2);
   stCtx.restore();
 
   // 2. Guichet wall canvas + NO. 1 medallion & sill dispatch text
@@ -400,7 +464,7 @@ async function bakeBackdropTextures(
   gCtx.font = '500 13px "Fira Code"';
   fillTracked(gCtx, [['NO. 1', medTxt]], 800, 424, 2.34);
   gCtx.font = '500 12px "Fira Code"';
-  fillTracked(gCtx, [['B.C.A. RAILWAY  ·  FIRST CLASS  ·  ', muted], ['ISSUING', accent]], 800, 794, 2.16);
+  fillTracked(gCtx, [['B.C.A. RAILWAY  ·  FIRST CLASS  ·  ', '#ffe1a3'], ['ISSUING', '#fff5d9']], 800, 794, 2.16);
   gCtx.restore();
 
   // 3. Shutter panel canvas + B.C.A. wordmark, booking subtitle & motto
@@ -436,7 +500,7 @@ async function bakeBackdropTextures(
     stationTex: makeTex(stCanvas),
     guichetTex: makeTex(gCanvas),
     shutterTex: makeTex(shCanvas),
-    stationVb: new Vector4(...stVb),
+    stationWidth: stVb[2],
     guichetVb: new Vector4(...gVb),
   };
 }
@@ -562,7 +626,7 @@ const BACKDROP_FRAG = `
   uniform sampler2D uGuichet;
   uniform sampler2D uShutter;
   uniform vec2 uRes;
-  uniform vec4 uStationVb;
+  uniform float uStationWidth;
   uniform vec4 uGuichetVb;
   uniform vec3 uBgColor;
   uniform float uStageScale;
@@ -597,9 +661,7 @@ const BACKDROP_FRAG = `
     // 1. Station platform with GPU-driven parallax & zoom (cropped to visible portrait slice on phones for native Retina sharpness).
     vec2 stScreenUv = (vUv - 0.5 - vec2(uStagePan.x, -uStagePan.y)) / (1.08 * uStageScale) + 0.5;
     vec2 fullStUv = coverUV(stScreenUv, screenAspect, 1.6);
-    float sx = fullStUv.x * 1600.0;
-    float sySt = (1.0 - fullStUv.y) * 1000.0;
-    vec2 stUv = clamp(vec2((sx - uStationVb.x) / uStationVb.z, 1.0 - (sySt - uStationVb.y) / uStationVb.w), 0.0, 1.0);
+    vec2 stUv = vec2(0.5 + (fullStUv.x - 0.5) * 1600.0 / uStationWidth, fullStUv.y);
     vec3 col = texture2D(uStation, stUv).rgb;
 
     // 2. Soft screen-space vignette matching .st-vignette.
@@ -634,12 +696,9 @@ const BACKDROP_FRAG = `
   }
 `;
 
-export async function play(
-  box: HTMLElement,
-  veil: HTMLElement | null,
-  onOpen: () => void,
-  onFinish: () => void,
-) {
+export async function play(box: HTMLElement) {
+  const veil = document.querySelector<HTMLElement>('.ticket-veil');
+  const onFinish = () => { box.dispatchEvent(new Event('finish')); };
   const canvas = box.querySelector('canvas')!;
   const backdrop = box.querySelector<HTMLElement>('.st-backdrop');
   const guichet = box.querySelector<HTMLElement>('.guichet');
@@ -658,8 +717,7 @@ export async function play(
   } catch {
     return onFinish();
   }
-  // Full Retina DPR (up to 2.25x on 3x phones, 2x on desktop) stays locked at 60/120 fps because the
-  // single-pass shader + shadowless HDR studio IBL draws only 2 backdrop triangles + 1 ticket mesh.
+  // Keep the ticket sharp on high-density displays without rendering at full 3x phone resolution.
   renderer.setPixelRatio(Math.min(mobile ? 2.25 : 2, devicePixelRatio || 1));
   renderer.setClearAlpha(0);
   renderer.autoClear = false;
@@ -671,6 +729,12 @@ export async function play(
     Promise.all(FONTS.map((f) => document.fonts.load(f))),
     new Promise((r) => setTimeout(r, 850)),
   ]).catch(() => {});
+
+  if (!box.isConnected) {
+    renderer.dispose();
+    renderer.forceContextLoss();
+    return;
+  }
 
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const initW = box.clientWidth || innerWidth;
@@ -687,10 +751,10 @@ export async function play(
   map.colorSpace = SRGBColorSpace;
 
   const scene = new Scene();
-  const envRT = studioEnv(renderer, dark);
+  const envRT = studioEnv(renderer);
   scene.environment = envRT.texture;
 
-  const key = new DirectionalLight(dark ? 0xffcf84 : 0xfff1da, dark ? 2.55 : 2.65);
+  const key = new DirectionalLight(dark ? 0xffdda5 : 0xfff1da, dark ? 2.25 : 2.4);
   key.position.set(-2.9, 2.3, LIFT + 1.65);
   scene.add(key, key.target);
 
@@ -708,7 +772,26 @@ export async function play(
     roughness: 0.84,
     envMapIntensity: dark ? 0.5 : 0.6,
   });
-  const edge = new MeshStandardMaterial({ color: '#cbb483', roughness: 0.94, envMapIntensity: 0.48 });
+  // Project the jaw onto the card in print coordinates, without a shadow map or another draw.
+  // The edge hardens as the punch closes. Only the stub ever falls under the jaw.
+  const ANGLE = -0.6;
+  const along = new Vector3(-Math.sin(ANGLE), Math.cos(ANGLE), 0);
+  const jaw = new Vector3();
+  paper.onBeforeCompile = (shader) => {
+    shader.uniforms.uJaw = { value: jaw };
+    shader.fragmentShader = 'uniform vec3 uJaw;\n' + shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `if (uJaw.z > 0.0 && vMapUv.x > 0.75) {
+        vec2 delta = (vMapUv - 0.5) * vec2(${W}, ${H}) - uJaw.xy;
+        vec2 axis = vec2(${along.x}, ${along.y});
+        vec2 nearest = axis * max(dot(delta, axis), 0.0);
+        float shade = 1.0 - smoothstep(0.06, 0.26 - uJaw.z * 0.08, length(delta - nearest));
+        outgoingLight *= 1.0 - shade * uJaw.z;
+      }
+      #include <opaque_fragment>`,
+    );
+  };
+  const edge = new MeshStandardMaterial({ color: '#a37c47', roughness: 0.94, envMapIntensity: 0.48 });
 
   const { intact, punched, dot } = card();
   const ticket = new Group();
@@ -733,18 +816,16 @@ export async function play(
     motes.push({ mesh, v: new Vector3(), life: 0 });
   }
 
-  const steel = new MeshStandardMaterial({ color: '#b4bac4', metalness: 1, roughness: 0.22, envMapIntensity: 1.2 });
+  const steel = new MeshStandardMaterial({ color: '#939fae', metalness: 1, roughness: 0.26, envMapIntensity: 0.65 });
   const grip = new MeshStandardMaterial({ color: '#38261e', roughness: 0.52 });
   const brass = new MeshStandardMaterial({ color: '#c8a05b', metalness: 1, roughness: 0.28, envMapIntensity: 1.15 });
   const { punch, upper, lower } = nippers(steel, grip, brass);
-  const ANGLE = -0.6;
   punch.rotation.set(0, -Math.atan(slope(HX)), ANGLE);
   ticket.add(punch);
-  const along = new Vector3(-Math.sin(ANGLE), Math.cos(ANGLE), 0);
 
   const camera = new PerspectiveCamera(30, 1, 0.004, 40);
   const view = new Vector3(0.22, -0.58, 1).normalize(), aim = new Vector3(0, 0.04, LIFT);
-  let far = 1;
+  let far = 1, entryHeight = 2.4;
   let vw = innerWidth, vh = innerHeight;
 
   const baked = await backdropPromise;
@@ -768,7 +849,7 @@ export async function play(
         uGuichet: { value: baked.guichetTex },
         uShutter: { value: baked.shutterTex },
         uRes: { value: new Vector2(vw, vh) },
-        uStationVb: { value: baked.stationVb },
+        uStationWidth: { value: baked.stationWidth },
         uGuichetVb: { value: baked.guichetVb },
         uBgColor: { value: parseBgRgb(bgCss, dark) },
         uStageScale: { value: 1.07 },
@@ -791,8 +872,10 @@ export async function play(
     renderer.setSize(vw, vh, false);
     camera.aspect = vw / vh;
     camera.updateProjectionMatrix();
-    const targetW = Math.min(0.84 * vw, 620, (0.56 * vh * W) / H);
-    far = (W * vh) / (2 * Math.tan((camera.fov * Math.PI) / 360) * Math.max(120, targetW));
+    const targetW = Math.max(120, Math.min(0.84 * vw, 620, (0.56 * vh * W) / H));
+    far = (W * vh) / (2 * Math.tan((camera.fov * Math.PI) / 360) * targetW);
+    // Clear the bottom edge even when the phone is taller than two ticket widths.
+    entryHeight = Math.max(2.4, (W * vh) / (2 * targetW) + 1);
     if (bgMat) bgMat.uniforms.uRes.value.set(vw, vh);
   };
   fit();
@@ -804,15 +887,14 @@ export async function play(
   const rimCos = Array.from({ length: RIM_STEPS }, (_, i) => Math.cos((i * Math.PI * 2) / RIM_STEPS));
   const rimSin = Array.from({ length: RIM_STEPS }, (_, i) => Math.sin((i * Math.PI * 2) / RIM_STEPS));
 
+  const spinRotation = new Quaternion();
   let fall: { v: Vector3; w: Vector3 } | null = null;
   let push: { d: number; from: Vector3 } | null = null;
   let opened = false, prepared = false, frame = 0, ended = false;
   let skipping = false, skipAt = -1;
 
   const triggerSkip = () => { if (!opened && !skipping) skipping = true; };
-  const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === ' ') triggerSkip(); };
-  box.addEventListener('pointerdown', triggerSkip, { passive: true });
-  addEventListener('keydown', onKey);
+  box.addEventListener('skip', triggerSkip);
 
   const maxGuichetGain = mobile ? 1.25 : 2.3;
 
@@ -844,13 +926,13 @@ export async function play(
 
       ticket.position.set(
         -0.22 * (1 - tp),
-        -2.4 * (1 - tp),
+        -entryHeight * (1 - tp),
         LIFT + 0.58 * (1 - tp) - 0.018 * jolt + driftZ * tp,
       );
       ticket.rotation.set(
-        0.46 * (1 - tr) + 0.022 * jolt + driftRx * tr,
-        -0.14 * (1 - tr) + driftRy * tr,
-        -0.04 - 0.22 * (1 - tr),
+        0.63 * (1 - tr) + 0.054 * jolt - 0.11 * tr + driftRx * tr,
+        -0.38 * (1 - tr) + driftRy * tr + 0.075 * tr,
+        -0.015 - 0.32 * (1 - tr) + 0.014 * jolt,
       );
 
       // 3. Conductor's steel nipper punch
@@ -858,6 +940,7 @@ export async function play(
       const open = 0.1 * (1 - inQuart(span(t, BITE - 0.08, 0.08))) + 0.1 * outCubic(span(t, BITE + 0.06, 0.13));
       punch.visible = d < 3.38;
       punch.position.set(HX, HY, bow(HX)).addScaledVector(along, d);
+      jaw.set(punch.position.x + 0.04, punch.position.y - 0.05 - open * 0.6, d < 0.55 ? 0.76 - open * 3.4 : 0);
       upper.rotation.x = -Math.min(0.1, open);
       lower.rotation.x = Math.min(0.1, open);
 
@@ -892,7 +975,7 @@ export async function play(
         fall.v.z -= 5.8 * dt;
         chad.position.addScaledVector(fall.v, dt);
         const spin = fall.w.length();
-        if (spin > 0.01) chad.quaternion.premultiply(new Quaternion().setFromAxisAngle(dir.copy(fall.w).normalize(), spin * dt));
+        if (spin > 0.01) chad.quaternion.premultiply(spinRotation.setFromAxisAngle(dir.copy(fall.w).normalize(), spin * dt));
         for (const m of motes) {
           m.life += dt;
           m.v.multiplyScalar(Math.max(0, 1 - 1.6 * dt));
@@ -918,7 +1001,7 @@ export async function play(
       camera.updateMatrixWorld();
     }
 
-    // 6. Camera-synced station parallax & zoom on both desktop and mobile at zero CPU cost.
+    // 6. Keep the station motion in sync with the dive.
     if (bgMat) {
       const openScale = 1.07 - 0.06 * outCubic(span(t, SHUTTER_AT, 1.35));
       const diveScale = dive > 0 ? 1 + 0.44 * inOutQuart(dive) : 1;
@@ -957,11 +1040,7 @@ export async function play(
       bgMat.uniforms.uHoleRadius.value.set(rx, ry);
     }
 
-    let maxCorner = 0;
-    for (const [px, py] of [[0, 0], [vw, 0], [0, vh], [vw, vh]]) {
-      const n = ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2;
-      if (n > maxCorner) maxCorner = n;
-    }
+    const maxCorner = (Math.max(cx, vw - cx) / rx) ** 2 + (Math.max(cy, vh - cy) / ry) ** 2;
     return { cleared: maxCorner < 0.96, ratio: (rx * 2) / Math.min(vw, vh) };
   };
 
@@ -970,8 +1049,7 @@ export async function play(
     ended = true;
     cancelAnimationFrame(frame);
     removeEventListener('resize', fit);
-    removeEventListener('keydown', onKey);
-    box.removeEventListener('pointerdown', triggerSkip);
+    box.removeEventListener('skip', triggerSkip);
     onFinish();
     const geos = new Set<Mesh['geometry']>();
     const mats = new Set<MeshStandardMaterial>();
@@ -996,6 +1074,8 @@ export async function play(
     renderer.dispose();
     renderer.forceContextLoss();
   };
+
+  if (!box.isConnected || !baked) return end();
 
   // Pre-compile shaders AND execute one full warmup render BEFORE frame 0 so all textures, mipmaps, and VBOs
   // are already resident in GPU VRAM (eliminating the mid-animation upload hitch at TICKET_AT = 0.96s).
@@ -1031,7 +1111,7 @@ export async function play(
       if (skipAt < 0) {
         skipAt = t;
         if (!prepared) { prepared = true; window.dispatchEvent(new Event('bca:intro-prepare')); }
-        if (!opened) { opened = true; onOpen(); }
+        if (!opened) { opened = true; box.dispatchEvent(new Event('open')); }
       }
       const p = span(t, skipAt, 0.32);
       box.style.opacity = (1 - outCubic(p)).toFixed(4);
@@ -1062,7 +1142,7 @@ export async function play(
 
     if (!opened && (openRatio >= 0.28 || dive >= 0.42)) {
       opened = true;
-      onOpen();
+      box.dispatchEvent(new Event('open'));
     }
 
     if (dive > 0.72) {
