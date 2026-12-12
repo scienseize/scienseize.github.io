@@ -123,52 +123,70 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
 {show('projects') && <section id="exhibits">
   {!section && <div class="head"><h2 class="label">Exhibits</h2><a class="meta" href="/projects/">View all</a></div>}
   <div class="exhibits">
-    {cap(projects).map((p, i) => (
-      <a class="exhibit" href={`/projects/${p.id}/`} data-project={p.id}>
-        {p.abstract
-          ? <div class="shot news abstract" aria-hidden="true">
-              <div class="halftone"><div class="paper"><p class="paper-head">Abstract</p><p>{p.abstract}</p></div></div>
-              <div class="crisp paper"><p class="paper-head">Abstract</p><p>{p.abstract}</p></div>
-              <span class="stamp">Classified</span>
+    {cap(projects).map((p, i) => {
+      const image = p.cover ?? p.images[0];
+      // Keep the original category in the full case, but don't repeat a prize on its tag.
+      const kind = p.kind.split(' · ').filter((part) => part.toLowerCase() !== p.award?.toLowerCase()).join(' · ');
+      return (
+        <a class="exhibit" href={`/projects/${p.id}/`} data-project={p.id}
+          aria-labelledby={`exhibit-${p.id}`} aria-describedby={`blurb-${p.id}`}>
+          <div class:list={['shot', 'news', { research: p.abstract }]} aria-hidden="true">
+            {p.abstract || image
+              ? <>
+                  {['proof', 'crisp'].map((layer) => (
+                    <div class={layer}>
+                      {image && <img src={image} alt="" loading="lazy" />}
+                      {p.abstract && <div class="excerpt">
+                        <p class="paper-head">Abstract</p>
+                        <p>{p.abstract.slice(0, 400)}</p>
+                      </div>}
+                    </div>
+                  ))}
+                  <span class="stamp">Classified</span>
+                </>
+              : <span class="meta">screenshot pending</span>}
+          </div>
+          <div class="tag">
+            <svg class="cord" width="41" height="41" viewBox="0 0 41 41" fill="none" aria-hidden="true">
+              <path d="M5 3C21 5 30 13 35 38M5 5Q26 15 35 38" stroke="#784420" stroke-width="2.3"/>
+              <path d="M5 2.5C21 4.5 30 12.5 35 37.5M5 4.5Q26 14.5 35 37.5" stroke="#e3b971" stroke-dasharray="2 1" stroke-width="1.3"/>
+            </svg>
+            <div class="tag-head">
+              <p class="label">Exhibit {letter(i)} · {p.year}</p>
+              <svg class="open-case" viewBox="0 0 24 16" width="24" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <path d="M1 8h21m-7-7 7 7-7 7"/>
+              </svg>
             </div>
-          : (p.cover ?? p.images[0])
-            ? <div class="shot news">
-                <span class="halftone" aria-hidden="true"><img src={p.cover ?? p.images[0]} alt="" loading="lazy" /></span>
-                <img class="crisp" src={p.cover ?? p.images[0]} alt={`Image of ${p.title}`} loading="lazy" />
-                <span class="stamp" aria-hidden="true">Classified</span>
-              </div>
-            : <div class="shot"><span class="meta">screenshot pending</span></div>}
-        {p.award && (
-          <span class={`medal ${medal(p.award)}`}>
-            {medal(p.award) === 'cup'
-              ? <svg viewBox="0 0 64 78" aria-hidden="true">
-                  <path class="handle" d="M18 14c-9 0-11 6-10 10 1 5 6 8 12 9M46 14c9 0 11 6 10 10-1 5-6 8-12 9" />
-                  <path class="foil" d="M16 8h32v12c0 14-7 22-16 22s-16-8-16-22z" />
-                  <path class="ring" d="M20 12v8c0 8 3 13 7 16" />
-                  <polygon class="star" points={star} transform="translate(0 -7) scale(.8)" transform-origin="32 30" />
-                  <path class="foil" d="M28 42h8v10h-8z" />
-                  <path class="ribbon" d="M20 52h24v6H20z" />
-                  <path class="star" d="M16 58h32v8H16z" />
-                </svg>
-              : <svg viewBox="0 0 64 78" aria-hidden="true">
-                  <path class="ribbon" d="M23 40 13 76l9-6 7 7 5-35zM41 40l10 36-9-6-7 7-5-35z" />
-                  <polygon class="foil" points={burst} />
-                  <circle class="ring" cx="32" cy="30" r="20" />
-                  <circle class="ring fine" cx="32" cy="30" r="17" />
-                  <polygon class="star" points={star} />
-                </svg>}
-            <span class="sr">Award: </span>{p.award}
-          </span>
-        )}
-        <div class="tag">
-          <p class="label">Exhibit {letter(i)} · {p.year}</p>
-          <h3>{p.title}</h3>
-          <p class="kind">{p.kind}</p>
-          <p class="blurb">{p.blurb}</p>
-          <p class="meta">{p.tools.join(' · ')}</p>
-        </div>
-      </a>
-    ))}
+            <h3 id={`exhibit-${p.id}`}>{p.title}</h3>
+            {kind && <p class="kind">{kind}</p>}
+            <p class="blurb" id={`blurb-${p.id}`}>{p.blurb}</p>
+            {p.award && (
+              <span class="medal">
+                {medal(p.award) === 'cup'
+                  ? <svg viewBox="0 0 64 78" aria-hidden="true">
+                      <path class="handle" d="M18 14c-9 0-11 6-10 10 1 5 6 8 12 9M46 14c9 0 11 6 10 10-1 5-6 8-12 9" />
+                      <path class="foil" d="M16 8h32v12c0 14-7 22-16 22s-16-8-16-22z" />
+                      <path class="ring" d="M20 12v8c0 8 3 13 7 16" />
+                      <polygon class="star" points={star} transform="translate(0 -7) scale(.8)" transform-origin="32 30" />
+                      <path class="foil" d="M28 42h8v10h-8z" />
+                      <path class="ribbon" d="M20 52h24v6H20z" />
+                      <path class="star" d="M16 58h32v8H16z" />
+                    </svg>
+                  : <svg viewBox="0 0 64 78" aria-hidden="true">
+                      <path class="ribbon" d="M23 40 13 76l9-6 7 7 5-35zM41 40l10 36-9-6-7 7-5-35z" />
+                      <polygon class="foil" points={burst} />
+                      <circle class="ring" cx="32" cy="30" r="20" />
+                      <circle class="ring fine" cx="32" cy="30" r="17" />
+                      <polygon class="star" points={star} />
+                    </svg>}
+                <span class="sr">Award: </span>{p.award}
+              </span>
+            )}
+            <p class="meta">{p.tools.join('\u00a0· ')}</p>
+          </div>
+        </a>
+      );
+    })}
   </div>
 </section>}
 
@@ -590,8 +608,8 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
     const n = (e.target as Element).closest<HTMLElement>('.news');
     if (!n) return;
     const r = n.getBoundingClientRect();
-    n.style.setProperty('--lx', `${e.clientX - r.left}px`);
-    n.style.setProperty('--ly', `${e.clientY - r.top}px`);
+    n.style.setProperty('--lx', `${e.clientX - r.left - n.clientLeft}px`);
+    n.style.setProperty('--ly', `${e.clientY - r.top - n.clientTop}px`);
   }, { passive: true });
 
   // Stamps thump onto the page the first time they scroll into view. Exhibit stamps are left
@@ -608,19 +626,15 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
       io.observe(s);
     });
 
-    // Filed as evidence: when an exhibit scrolls into view, its print develops, its tag swings
-    // on the punched hole, then the stamp thumps. Cards that arrive together follow 120 ms apart.
+    // Only the tag and stamp move. The preview and description stay readable during a fast scroll.
     const filing = new IntersectionObserver((entries) => {
-      let n = 0;
-      entries.forEach((en) => {
-        if (!en.isIntersecting) return;
-        const card = en.target as HTMLElement;
-        card.style.setProperty('--delay', `${n++ * 120}ms`);
-        card.classList.replace('filing', 'filed');
-        filing.unobserve(card);
-      });
-    }, { threshold: 0.25 });
-    document.querySelectorAll('.exhibit').forEach((c) => { c.classList.add('filing'); filing.observe(c); });
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('filed');
+        filing.unobserve(entry.target);
+      }
+    });
+    document.querySelectorAll('.exhibit').forEach((card) => filing.observe(card));
   }
 </script>
 
@@ -655,78 +669,82 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   }
   .head a { text-decoration: none; }
 
-  /* Evidence-tag cards: screenshot, then a paper tag with a punched hole. */
-  .exhibits { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 32px 24px; }
-  .exhibit { display: block; text-decoration: none; color: inherit; }
+  /* A mounted print and its punched catalogue tag. Both are part of one case link. */
+  .exhibits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 24px; }
+  @media (max-width: 599px) { .exhibits { grid-template-columns: minmax(0, 1fr); } }
+  .exhibit {
+    display: flex; flex-direction: column; text-decoration: none; color: inherit;
+    --rule: color-mix(in srgb, var(--ink) 19%, transparent);
+    --note: color-mix(in srgb, var(--ink) 26%, var(--muted));
+    --mark: color-mix(in srgb, var(--ink) 12%, var(--accent));
+  }
+  .exhibit:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
   .shot {
-    aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
-    display: grid; place-items: center;
-    background: repeating-linear-gradient(-45deg, transparent 0 8px, var(--line) 8px 9px);
+    display: grid; place-items: center; aspect-ratio: 16 / 10;
+    border: 5px solid color-mix(in srgb, var(--bg) 80%, var(--paper));
+    box-shadow: 0 0 0 1px var(--rule), 0 5px 10px -6px rgb(41 26 8 / 0.38);
   }
-  .shot img { width: 100%; height: 100%; object-fit: cover; }
+  .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .shot .proof { position: absolute; inset: 0; filter: saturate(0.5) sepia(0.16) contrast(0.93); }
+  .shot.news::after {
+    background: radial-gradient(#35280c25 0.55px, transparent 0.85px) 0 0 / 3px 3px, #f3dfac1f;
+    mix-blend-mode: normal;
+  }
+  .shot.research::after { background: #efdfb526; }
+  .shot .stamp { top: 9px; right: 8px; font-size: 8px; background: #f7f0ddea; }
   .tag {
-    position: relative; margin: -14px 12px 0; padding: 14px 16px 12px 32px;
-    background: var(--paper); border-radius: 2px 6px 6px 2px; transform: rotate(-0.6deg);
-    box-shadow: 0 1px 0 var(--line);
-    transition: transform 0.2s ease;
+    position: relative; display: flex; flex-direction: column; flex: 1;
+    margin: -9px 7px 0; padding: 13px 16px;
+    background: linear-gradient(120deg, rgb(255 255 255 / 0.045), transparent 65%), var(--paper);
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+    box-shadow: 0 2px 1px -1px var(--rule), 0 6px 10px -8px rgb(44 27 5 / 0.26);
+    transform-origin: 23px 21px;
   }
-  .tag::before {
-    content: ''; position: absolute; left: 12px; top: 18px;
-    width: 8px; height: 8px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line);
+  .cord { position: absolute; top: -17px; left: -12px; pointer-events: none; }
+  .tag-head { display: flex; align-items: center; gap: 10px; color: var(--mark); }
+  /* Brass eyelet with a dark inner lip and a highlight on the top edge. */
+  .tag-head::before {
+    content: ''; width: 8px; height: 8px; flex: none; border-radius: 50%;
+    border: 3px solid #b89154; background: #392d1b;
+    box-shadow: 0 1px 0 #654d2a, 0 -1px 0 #ebc882, inset 0 2px 2px #090703;
   }
-  .exhibit:hover .tag { transform: rotate(0deg) translateY(-2px); }
+  .tag .label { color: inherit; letter-spacing: 0.06em; }
+  .open-case { margin-left: auto; width: 20px; }
+  .tag h3 { margin: 9px 0 3px; font-size: 21px; text-wrap: balance; }
+  .kind { margin: 0; font: italic 14px/1.45 var(--serif); color: var(--note); }
+  .blurb { margin: 8px 0 12px; font-size: 15.5px; line-height: 1.45; text-wrap: pretty; }
+  .tag .meta {
+    margin: auto 0 0; padding-top: 10px; border-top: 1px dashed var(--rule);
+    color: var(--note); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere;
+  }
 
-  /* Medal stickers on award-winning projects: a die-cut brass medal stuck over the print's right edge,
-     with the award written under it by hand. A paper award is a commendation seal with oxblood ribbon
-     tails; a hackathon win is a trophy cup. Four hard 1.5px drop-shadows, one each way, draw the white
-     die-cut edge, and a soft one lifts the sticker off the page. */
-  .exhibit { position: relative; }
+  /* Keep the handwritten commendation on the tag, clear of the image and the lens. */
   .medal {
-    position: absolute; z-index: 2; top: 40px; right: -16px; width: 104px;
-    display: flex; flex-direction: column; align-items: center;
-    font: 500 19px/1 Caveat, cursive; color: #17160f; text-align: center; /* the print stays light in dark mode */
-    text-shadow: 0 0 3px #efe8d4, 0 0 3px #efe8d4, 0 0 2px #efe8d4;
-    --tilt: 7deg; transform: rotate(var(--tilt)); pointer-events: none;
+    display: flex; gap: 7px; align-items: center; margin: auto 0 10px;
+    font: 20px/1.1 Caveat, cursive;
   }
-  .medal.cup { --tilt: -6deg; }
-  .medal svg {
-    display: block; width: 58px; margin-bottom: 2px; overflow: visible;
-    filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff)
-      drop-shadow(0 3px 3px rgb(0 0 0 / 0.28));
-  }
+  .medal + .meta { margin-top: 0; }
+  .medal svg { width: 23px; flex: none; overflow: visible; transform: rotate(-7deg); }
   .medal .ribbon { fill: #9e2b25; stroke: #5e1713; stroke-width: 0.8; }
   .medal .foil { fill: #c9a24a; stroke: #6f531a; stroke-width: 0.8; }
   .medal .ring { fill: none; stroke: #6f531a; stroke-width: 1; }
   .medal .ring.fine { stroke-width: 0.5; stroke-dasharray: 1.2 1.4; }
   .medal .star { fill: #6f531a; }
   .medal .handle { fill: none; stroke: #6f531a; stroke-width: 3.2; stroke-linecap: round; }
-  .exhibit.filing .medal { opacity: 0; }
-  .exhibit.filed .medal { animation: thump 280ms ease-in calc(var(--delay) + 1150ms) backwards; }
-  @media (max-width: 600px) { .medal { right: -8px; } }
 
-  /* Filed as evidence (see the script). Before: blank newsprint, no tag, no stamp.
-     Then, from --delay: the dots grow out of the paper (700 ms), the tag swings in on its hole
-     (900 ms, from +250 ms), and the stamp thumps (from +700 ms). Fill is backwards only, so the
-     hover styles work again once each animation ends. */
-  .exhibit.filing .halftone { filter: brightness(8) contrast(9); opacity: 0; }
-  .exhibit.filing .tag, .exhibit.filing .stamp { opacity: 0; }
-  .exhibit.filed .halftone { animation: develop 700ms ease-out var(--delay) backwards; }
-  .exhibit.filed .tag { transform-origin: 16px 22px; animation: swing 900ms ease-out calc(var(--delay) + 250ms) backwards; }
-  .exhibit.filed .stamp { animation: thump 280ms ease-in calc(var(--delay) + 700ms) backwards; }
-  @keyframes develop { from { filter: brightness(8) contrast(9); opacity: 0; } }
-  @keyframes swing {
-    from { opacity: 0; transform: rotate(-10deg) translateY(-8px); }
-    30% { opacity: 1; transform: rotate(4deg); }
-    55% { transform: rotate(-2.6deg); }
-    78% { transform: rotate(0.6deg); }
-    to { transform: rotate(-0.6deg); }
+  .exhibit:is(:hover, :focus-visible) h3 { color: var(--mark); }
+  @media (prefers-reduced-motion: no-preference) {
+    .exhibit.filed .tag { animation: swing 420ms cubic-bezier(0.23, 1, 0.32, 1); }
+    .exhibit.filed .stamp { animation: thump 200ms ease-out 160ms backwards; }
+    .open-case { transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1); }
+    @media (hover: hover) and (pointer: fine) {
+      .exhibit:hover .open-case { transform: translateX(4px); }
+    }
   }
-  .exhibit:hover h3 { color: var(--accent); }
-  .tag .label { color: var(--accent); }
-  .tag h3 { font-size: 20px; margin: 4px 0 0; }
-  .kind { margin: 0; font: italic 15px var(--serif); color: var(--muted); }
-  .blurb { font-size: 15px; margin: 8px 0; }
-  .tag .meta { margin: 0; font-size: 12px; }
+  @keyframes swing {
+    from { transform: translateY(-4px) rotate(-2.5deg); }
+    60% { transform: rotate(0.8deg); }
+  }
 
   /* Library: a manila case file. The books stand on a ruled line like items logged as evidence;
      the open one shows its cover, and a typed log line names it. Soft, low-contrast paper. */
@@ -940,17 +958,15 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   /* Photos print like a 1930s newspaper: halftone dots in ink on cream newsprint.
      The dots grow with the shadows (contrast over a blurred photo and a dot screen).
      Hover or keyboard focus develops the real photo; a click opens it full size.
-     Exhibit screenshots use the same print (.news) and develop when their card is hovered. */
+     Exhibits share the lens and stamp, with a lighter print treatment for screenshots. */
   .news { position: relative; overflow: hidden; background: #efe8d4; }
   .print {
     display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0;
     border-radius: 2px; cursor: zoom-in;
     box-shadow: 0 1px 0 var(--line), 0 6px 16px -10px rgb(0 0 0 / 0.5);
   }
-  .halftone { position: absolute; inset: 0; background: #fff; filter: brightness(1) contrast(9); opacity: 0.82; } /* brightness(1) lets the develop animation start from blank paper */
+  .halftone { position: absolute; inset: 0; background: #fff; filter: brightness(1) contrast(9); opacity: 0.82; }
   .halftone img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) brightness(1.45) contrast(0.85) blur(1px); }
-  /* Screenshots are mostly light UI, so print them darker or they come out as blank paper. */
-  .shot .halftone img { filter: grayscale(1) brightness(0.75) contrast(1.4) blur(1px); }
   .halftone::after {
     content: ''; position: absolute; inset: -50%;
     background: radial-gradient(circle, #000 1.1px, #fff 3.2px) 0 0 / 4.5px 4.5px;
@@ -1102,24 +1118,24 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   .particulars a { color: #9e2b25; overflow-wrap: anywhere; }
   .finis { margin-top: 40px !important; text-align: center; font: italic 15px var(--serif); letter-spacing: 0.1em; color: #6b5f4b; }
 
-  /* A paper page, for research projects: the abstract instead of a screenshot. */
-  .paper {
-    position: absolute; inset: 0; display: block; padding: 18px 22px;
-    background: #fffdf8; color: #17160f;
-    font: 11px/1.55 var(--serif); text-align: justify; hyphens: auto;
+  /* Research prints pair a figure with a column of the original paper. */
+  .research :is(.proof, .crisp) {
+    display: flex; flex-direction: row-reverse; align-items: center; gap: 4%; padding: 5%;
+    background: #fffdf8; color: #2a2620;
   }
-  .halftone .paper { filter: blur(0.6px); }
-  .shot.abstract {
-    -webkit-mask-image: linear-gradient(#000 70%, transparent);
-    mask-image: linear-gradient(#000 70%, transparent);
+  .shot.research img { width: 56%; flex: none; padding-top: 15px; object-fit: contain; mix-blend-mode: multiply; }
+  .research .proof { filter: sepia(0.12) saturate(0.55); }
+  .excerpt {
+    height: 100%; overflow: hidden; font: 10px/1.45 var(--serif); hyphens: auto;
+    mask-image: linear-gradient(#000 75%, transparent);
   }
-  .paper p { margin: 0; }
-  .paper .paper-head {
+  .excerpt p { margin: 0; }
+  .excerpt .paper-head {
     font: 600 10px var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
-    text-align: center; margin-bottom: 10px;
+    margin-bottom: 6px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .tag, .sheet::backdrop, .lightbox::backdrop { transition: none; }
+    .sheet::backdrop, .lightbox::backdrop { transition: none; }
   }
 </style>
