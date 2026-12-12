@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/pages/about.astro"
+        ],
+        "createdAt": "2026-12-04T13:07:16.174Z",
+        "reason": "Claude: the hidden .peek-card img gets its src from the hover script at runtime; not a broken image"
+      },
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "src/components/Home.astro"
+        ],
+        "createdAt": "2026-12-04T14:07:04.326Z",
+        "reason": "Claude triage: the lightbox <img> (Home.astro, added 2026-11-22) is an empty template whose src the lightbox script sets when a photo opens; not a broken image"
+      }
+    ]
+  }
+}
