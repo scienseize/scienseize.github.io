@@ -5,9 +5,7 @@ import { Content } from '../about.md';
 import { getCollection } from 'astro:content';
 import { site, about, timeline, photos } from '../site';
 
-// A Recognition entry with a project or event photos gets a small taped print. The print opens a
-// case file on this page: the project's screenshot (or a title page for a paper), a short summary,
-// and photos of the event.
+// A recognition row opens the project artwork, full award details and event photos.
 const projects = new Map((await getCollection('projects')).map((p) => [p.id, p.data]));
 type Entry = (typeof timeline)[number]['entries'][number];
 const fileOf = (e: Entry) => {
@@ -15,29 +13,29 @@ const fileOf = (e: Entry) => {
   const shots = (e.photos ?? []).map((src) => ({ src, caption: photos.find((ph) => ph.image === src)?.caption ?? '' }));
   if (!p && !shots.length) return undefined;
   const shot = p && (p.cover ?? p.images[0]);
-  return { title: p?.title ?? e.org, paper: p && !shot ? (e.paper ?? p.title) : undefined, shot, summary: p?.summary ?? p?.blurb, shots };
+  return { title: p?.title ?? e.org, href: p && `/projects/${e.project}/`, paper: p && !shot ? (e.paper ?? p.title) : undefined, shot, summary: p?.summary ?? p?.blurb, shots };
 };
 let fileCount = 0;
 ---
 <Base title="About" description="About Bill C. Alcantara, an AI engineer in Manila: experience, leadership, awards, and life outside of code.">
-  <header class="page-head">
-    <p class="kicker">About</p>
-    <h1>Who I am.</h1>
-  </header>
-
   <div class="card">
+    <header class="page-head">
+      <p class="kicker">About</p>
+      <h1>{site.name}</h1>
+      <p class="intro">I build AI tools for speech practice and hospital care, and study the energy cost of training transformers.</p>
+    </header>
     <figure class="evidence">
       <div class="print">
         {about.photo ? <img src={about.photo} alt={`Portrait of ${site.name}`} /> : <div class="photo" />}
       </div>
-      <figcaption class="namesake"><Signature /></figcaption>
+      <figcaption class="namesake" aria-hidden="true"><Signature /></figcaption>
     </figure>
     <dl>
-      {about.facts.map((f, i) => (<><dt class="label" style={`--i:${i}`}>{f.label}</dt><dd style={`--i:${i}`}>{f.value}</dd></>))}
-      <dt class="label" style={`--i:${about.facts.length}`}>Contact</dt>
-      <dd style={`--i:${about.facts.length}`}>
-        {[{ label: 'Email', href: `mailto:${site.email}` }, ...site.socials.filter((s) => s.href)].map((s, i) => (
-          <>{i > 0 && ' · '}<a href={s.href}>{s.label}</a></>
+      {about.facts.map((f) => (<><dt class="label">{f.label}</dt><dd>{f.value}</dd></>))}
+      <dt class="label">Contact</dt>
+      <dd class="contacts">
+        {[{ label: 'Email', href: `mailto:${site.email}` }, ...site.socials.filter((s) => s.href)].map((s) => (
+          <a href={s.href}>{s.label}</a>
         ))}
       </dd>
     </dl>
@@ -52,26 +50,38 @@ let fileCount = 0;
   </script>
 
   <div class="prose"><Content /></div>
-  <figure class="peek-card" hidden aria-hidden="true"><img alt="" /><video muted loop playsinline preload="none" hidden></video><figcaption></figcaption></figure>
+  <figure class="peek-card" id="preview" hidden aria-labelledby="preview-caption">
+    <button type="button" aria-label="Close preview" class="peek-close">×</button>
+    <img alt="" />
+    <video muted loop playsinline controls preload="none" hidden aria-labelledby="preview-caption"></video>
+    <figcaption id="preview-caption"></figcaption>
+  </figure>
 
-  {timeline.map((t) => {
-    const thumbed = t.entries.some((e) => fileOf(e)); // keep text aligned across the section
-    return (
-      <section>
-        <h2 class="label">{t.heading}</h2>
-        {t.entries.map((e) => {
-          const f = fileOf(e);
-          const id = f && `file-${++fileCount}`;
-          return (
-            <div class:list={['entry', { thumbed }]}>
-              {thumbed && (f
-                ? <button type="button" class="clip" data-file={id} aria-haspopup="dialog" aria-label={`Open the case file: ${f.title}`}>
+  {timeline.map((t) => (
+    <section>
+      <h2 class="label">{t.heading}</h2>
+      {t.entries.map((e) => {
+        const f = fileOf(e);
+        const id = f && `file-${++fileCount}`;
+        const [award, ...others] = e.roles;
+        return (
+          <div class="entry">
+            {f ? (
+              <>
+                <button type="button" class="award" data-file={id} aria-haspopup="dialog" aria-controls={id}>
+                  <span class="clip" aria-hidden="true">
                     {f.shot ? <img src={f.shot} alt="" loading="lazy" />
                       : f.paper ? <span class="clip-page" />
                       : <img src={f.shots[0].src} alt="" loading="lazy" />}
-                  </button>
-                : <span />)}
-              {f && (
+                  </span>
+                  <span class="award-title">{award.title}</span>
+                  <span class="meta">{award.years}</span>
+                  <span class="award-org">{e.paper && `${f.title} · `}{e.org}{e.note && !e.paper && ` · ${e.note}`}</span>
+                  <span class="award-action">
+                    Open case file <span aria-hidden="true">→</span>
+                    {others.length > 0 && <span class="more">+ {others.length} more {others.length === 1 ? 'award' : 'awards'}</span>}
+                  </span>
+                </button>
                 <dialog class="file" id={id} aria-labelledby={`${id}-title`}>
                   <div class="file-inner">
                     <header class="file-head">
@@ -80,6 +90,7 @@ let fileCount = 0;
                     </header>
                     {f.title !== e.org && <p class="file-org">{e.org}</p>}
                     <h2 id={`${id}-title`}>{f.title}</h2>
+                    {e.note && <p class="file-note">{e.note}</p>}
                     <ul class="file-awards">
                       {e.roles.map((r) => <li><span>{r.title}</span><span class="meta">{r.years}</span></li>)}
                     </ul>
@@ -95,6 +106,7 @@ let fileCount = 0;
                       </figure>
                     )}
                     {f.summary && <p class="file-summary">{f.summary}</p>}
+                    {f.href && <a class="project-link" href={f.href}>View project <span aria-hidden="true">→</span></a>}
                     {f.shots.length > 0 && (
                       <div class="file-photos">
                         {f.shots.map((ph) => (
@@ -104,8 +116,9 @@ let fileCount = 0;
                     )}
                   </div>
                 </dialog>
-              )}
-              <div>
+              </>
+            ) : (
+              <>
                 <h3>
                   {e.peek ? <a class="peek" href={e.peek.src} data-caption={e.peek.caption} data-ratio={e.peek.ratio}>{e.org}</a>
                     : e.href ? <a href={e.href}>{e.org}</a> : e.org}
@@ -115,82 +128,133 @@ let fileCount = 0;
                 {e.roles.map((r) => (
                   <p class="role"><span>{r.title}</span><span class="dots" aria-hidden="true"></span><span class="meta">{r.years}</span></p>
                 ))}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-    );
-  })}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  ))}
 </Base>
 
 <script>
-  // Photo peeks: a link with class "peek" in about.md shows its photo as a taped print, on hover or
-  // keyboard focus. A click (or tap) pins it; a second click, Esc or a click elsewhere puts it away.
-  // Without the script, the link simply opens the photo.
-  const peekCard = document.querySelector<HTMLElement>('.peek-card')!;
-  const cardImg = peekCard.querySelector('img')!, cardCap = peekCard.querySelector('figcaption')!;
-  // A link to an .mp4 plays as a muted loop, from its data-poster still. With reduced motion it waits
-  // on the still, with controls, for the reader to press play.
-  const cardVideo = peekCard.querySelector('video')!;
-  const peekCalm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let pinned: HTMLAnchorElement | null = null;
-  const place = (a: HTMLAnchorElement) => {
-    const lines = a.getClientRects(), r = lines[0], last = lines[lines.length - 1]; // the link can wrap
-    const w = peekCard.offsetWidth, h = peekCard.offsetHeight;
-    const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
-    // Above the link if it fits, else below it, else as close as the window allows.
-    const above = r.top - h - 16, below = last.bottom + 16;
-    const y = above >= 12 ? above : below + h <= innerHeight - 12 ? below : Math.max(12, innerHeight - h - 12);
-    peekCard.style.left = `${x}px`; peekCard.style.top = `${y}px`;
-  };
-  const show = (a: HTMLAnchorElement) => {
-    const isVideo = /\.mp4$/.test(a.pathname);
-    cardImg.hidden = isVideo; cardVideo.hidden = !isVideo;
-    if (isVideo) {
-      cardVideo.poster = a.dataset.poster ?? '';
-      cardVideo.setAttribute('aria-label', a.dataset.caption ?? '');
-      cardVideo.controls = peekCalm;
-      if (cardVideo.getAttribute('src') !== a.pathname) cardVideo.src = a.pathname;
-      if (!peekCalm) cardVideo.play().catch(() => {}); // a blocked autoplay just leaves the still
-    } else {
-      cardImg.src = a.href; cardImg.alt = a.dataset.caption ?? '';
+  // The same taped print serves hover, keyboard and touch. Without JS, the
+  // original links still go straight to the media.
+  const preview = document.querySelector<HTMLElement>('#preview')!;
+  const photo = preview.querySelector('img')!;
+  const video = preview.querySelector('video')!;
+  const caption = preview.querySelector('figcaption')!;
+  const closePreview = preview.querySelector('button')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let source: HTMLAnchorElement | null = null;
+  let pinned = false;
+  let leaveTimer = 0;
+
+  const hide = (restoreFocus = false) => {
+    if (!source) return;
+    clearTimeout(leaveTimer);
+    if (restoreFocus) source.focus({ preventScroll: true });
+    source.setAttribute('aria-expanded', 'false');
+    source = null;
+    pinned = false;
+    preview.classList.remove('on');
+    preview.hidden = true;
+    if (video.hasAttribute('src')) {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
     }
-    cardCap.textContent = a.dataset.caption ?? '';
-    // The print takes the photo's shape; a tall photo gets a narrower print.
-    const [rw, rh] = (a.dataset.ratio ?? '3 / 2').split('/').map(Number);
-    peekCard.style.setProperty('--ratio', `${rw} / ${rh}`);
-    peekCard.style.setProperty('--rn', String(rw / rh)); // caps the width so the print fits the window's height
-    peekCard.classList.toggle('tall', rh > rw);
-    peekCard.hidden = false; place(a);
-    requestAnimationFrame(() => peekCard.classList.add('on')); // a frame after showing, so it fades in
   };
-  const hide = () => {
-    peekCard.classList.remove('on'); peekCard.hidden = true; pinned = null;
-    if (!cardVideo.hidden) { cardVideo.pause(); cardVideo.removeAttribute('src'); cardVideo.load(); } // stop and unload
+
+  const place = () => {
+    if (!source) return;
+    const r = source.getBoundingClientRect();
+    if (r.bottom <= 0 || r.top >= innerHeight) return hide();
+    const w = preview.offsetWidth, h = preview.offsetHeight;
+    const above = r.top - h - 16, below = r.bottom + 16;
+    const x = Math.max(12, Math.min(innerWidth - w - 12, r.left + (r.width - w) / 2));
+    const y = above >= 16 ? above : Math.min(below, innerHeight - h - 16);
+    preview.style.left = `${x}px`;
+    preview.style.top = `${Math.max(16, y)}px`;
   };
-  document.querySelectorAll<HTMLAnchorElement>('a.peek').forEach((a) => {
-    a.addEventListener('mouseenter', () => { if (!pinned) show(a); });
-    a.addEventListener('mouseleave', () => { if (!pinned) hide(); });
-    a.addEventListener('focus', () => show(a));
-    a.addEventListener('blur', () => { if (pinned !== a) hide(); });
-    a.addEventListener('click', (e) => {
+
+  const show = (link: HTMLAnchorElement) => {
+    clearTimeout(leaveTimer);
+    if (source === link) return;
+    hide();
+    source = link;
+    link.setAttribute('aria-expanded', 'true');
+    const isVideo = link.pathname.endsWith('.mp4');
+    photo.hidden = isVideo;
+    video.hidden = !isVideo;
+    caption.textContent = link.dataset.caption ?? '';
+    if (isVideo) {
+      video.poster = link.dataset.poster ?? '';
+      video.src = link.href;
+      if (!reduced.matches) video.play().catch(() => {}); // native controls remain available
+    } else {
+      photo.src = link.href;
+    }
+    const [w, h] = (link.dataset.ratio ?? '3 / 2').split('/').map(Number);
+    preview.style.setProperty('--ratio', `${w} / ${h}`);
+    preview.style.setProperty('--rn', String(w / h));
+    preview.classList.toggle('tall', h > w);
+    preview.hidden = false;
+    place();
+    requestAnimationFrame(() => { if (source === link) preview.classList.add('on'); });
+  };
+
+  // Allow the pointer to cross the gap between a link and the print.
+  const leave = () => {
+    clearTimeout(leaveTimer);
+    leaveTimer = window.setTimeout(() => {
+      if (!pinned && !preview.matches(':focus-within')) hide();
+    }, 200);
+  };
+  document.querySelectorAll<HTMLAnchorElement>('a.peek').forEach((link) => {
+    link.setAttribute('aria-controls', preview.id);
+    link.setAttribute('aria-expanded', 'false');
+    link.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && !pinned) show(link);
+    });
+    link.addEventListener('pointerleave', leave);
+    link.addEventListener('focus', () => { if (link.matches(':focus-visible')) show(link); });
+    link.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
-      if (pinned === a) return hide();
-      show(a); pinned = a;
+      if (source === link && pinned) return hide();
+      show(link);
+      pinned = true;
+      if (e.detail === 0) closePreview.focus({ preventScroll: true });
     });
   });
-  document.addEventListener('click', (e) => { if (pinned && !(e.target as Element).closest('a.peek, .peek-card')) hide(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !peekCard.hidden) hide(); });
-  addEventListener('scroll', () => { if (pinned) place(pinned); else if (!peekCard.hidden) hide(); }, { passive: true });
+  preview.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
+  preview.addEventListener('pointerleave', leave);
+  preview.addEventListener('pointerdown', () => { pinned = true; });
+  closePreview.addEventListener('click', () => hide(true));
+  const outside = (e: Event) => {
+    if (source && !preview.contains(e.target as Node) && !source.contains(e.target as Node)) hide();
+  };
+  document.addEventListener('focusin', outside);
+  document.addEventListener('pointerdown', outside);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(true); });
+  window.addEventListener('scroll', () => {
+    if (pinned) place();
+    else hide();
+  }, { passive: true });
+  window.addEventListener('resize', place);
+  new ResizeObserver(place).observe(preview);
 
-  // Recognition case files: a print opens its file; the close button, Esc or a click outside closes it.
   document.querySelectorAll<HTMLButtonElement>('[data-file]').forEach((btn) => {
     const file = document.getElementById(btn.dataset.file!) as HTMLDialogElement;
-    btn.addEventListener('click', () => file.showModal());
+    const inner = file.querySelector<HTMLElement>('.file-inner')!;
+    btn.addEventListener('click', () => {
+      file.showModal();
+      inner.scrollTop = 0;
+    });
     file.addEventListener('click', (e) => {
       const t = e.target as Element;
-      if (t === file || t.closest('[data-close]')) file.close(); // `t === file` is the backdrop
+      if (t === file || t.closest('[data-close]')) file.close();
     });
   });
 
@@ -202,21 +266,22 @@ let fileCount = 0;
     const c = card.getBoundingClientRect();
     // The print's place comes from its figure, not the print itself: the print moves while it ejects.
     const ev = card.querySelector('.evidence')!.getBoundingClientRect();
-    const p = { left: ev.left, right: ev.right, top: ev.top, height: card.querySelector<HTMLElement>('.print')!.offsetHeight };
+    const p = { right: ev.right, top: ev.top, height: card.querySelector<HTMLElement>('.print')!.offsetHeight };
     const facts = [...card.querySelectorAll('dt')].map((dt) => {
       const r = dt.getBoundingClientRect();
       return { x: r.left - c.left - 10, y: r.top - c.top + r.height / 2 };
     });
-    // Side by side: pin the photo's right edge. Stacked: pin its left edge, so the strings miss the name.
     const beside = facts[0].x > p.right - c.left;
-    const from = { x: (beside ? p.right - 46 : p.left + 18) - c.left, y: p.top - c.top + p.height * (beside ? 0.42 : 0.8) };
+    const from = { x: p.right - 46 - c.left, y: p.top - c.top + p.height * 0.42 };
     const string = (q: { x: number; y: number }, i: number) => {
       const sag = 8 + Math.hypot(q.x - from.x, q.y - from.y) * 0.08;
       return `<path pathLength="1" style="--i:${i}" d="M${from.x} ${from.y}Q${(from.x + q.x) / 2} ${(from.y + q.y) / 2 + sag} ${q.x} ${q.y}"/>`;
     };
     const pin = (q: { x: number; y: number }, i: number) =>
       `<g class="${i < 0 ? 'origin' : ''}" style="--i:${i}"><circle class="pin" cx="${q.x}" cy="${q.y}" r="4.5"/><circle class="shine" cx="${q.x - 1.4}" cy="${q.y - 1.4}" r="1.3"/></g>`;
-    strings.innerHTML = facts.map(string).join('') + pin(from, -1) + facts.map(pin).join('');
+    const vertical = `<path pathLength="1" style="--i:0" d="M${facts[0].x} ${facts[0].y}V${facts[facts.length - 1].y}"/>`;
+    const lines = beside ? facts.map(string).join('') + pin(from, -1) : vertical;
+    strings.innerHTML = lines + facts.map(pin).join('');
   };
   new ResizeObserver(drawStrings).observe(card);
   document.fonts.ready.then(drawStrings);
@@ -229,64 +294,8 @@ let fileCount = 0;
       card.classList.add('rolling');
       setTimeout(() => {
         card.classList.remove('booking', 'rolling');
-        card.dispatchEvent(new Event('booked')); // the opening paragraph types next (see below)
       }, Math.max(3150, signed));
     }));
-  }
-
-  // The text types itself out, word by word. The opening paragraph types once the booking reveal ends
-  // (the 'booked' event); without a reveal it simply shows. Every heading and paragraph after it types
-  // the first time it scrolls into view, but never before the opening paragraph has finished. The words
-  // keep their space, so nothing moves. Off for reduced motion.
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const io = new IntersectionObserver((entries) => entries.forEach((en) => {
-      if (!en.isIntersecting) return;
-      en.target.classList.add('typed');
-      io.unobserve(en.target);
-    }), { rootMargin: '0px 0px -15% 0px' });
-
-    const opening = card.classList.contains('booking') ? '.prose > p:not(h2 ~ p), ' : '';
-    document.querySelectorAll<HTMLElement>(`${opening}.prose h2, .prose h2 ~ p`).forEach((block) => {
-      // Text, and empty elements such as the Kitchen wordmark, which count as one word.
-      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-      const texts: (Text | HTMLElement)[] = [];
-      while (walker.nextNode()) {
-        const n = walker.currentNode;
-        if (n instanceof Text || !n.hasChildNodes()) texts.push(n as Text | HTMLElement);
-      }
-      let i = 0;
-      texts.forEach((t) => {
-        if (!(t instanceof Text)) {
-          t.classList.add('w');
-          return void t.style.setProperty('--i', String(i++));
-        }
-        const words = document.createDocumentFragment();
-        t.data.split(/(\s+)/).forEach((part) => {
-          if (!part.trim()) return void words.append(part);
-          const w = document.createElement('span');
-          w.className = 'w';
-          w.style.setProperty('--i', String(i++));
-          w.textContent = part;
-          words.append(w);
-        });
-        t.replaceWith(words);
-      });
-      // A link's red-pen line waits for the link's last word to be typed (see the styles).
-      block.querySelectorAll<HTMLElement>('a, [data-names]').forEach((l) => {
-        const last = [...l.querySelectorAll<HTMLElement>('.w')].pop();
-        if (last) l.style.setProperty('--i', last.style.getPropertyValue('--i'));
-      });
-      block.classList.add('typing');
-    });
-
-    const intro = opening ? document.querySelector<HTMLElement>('.prose > p.typing') : null;
-    const later = document.querySelectorAll<HTMLElement>('.prose h2, .prose h2 ~ p');
-    const watch = () => later.forEach((b) => io.observe(b));
-    if (!intro) watch();
-    else card.addEventListener('booked', () => {
-      intro.classList.add('typed');
-      setTimeout(watch, intro.querySelectorAll('.w').length * 26); // 26 ms a word, as in the styles
-    }, { once: true });
   }
 
   // Red-pen notes: a word with data-names (in about.md) is circled in red pen, and an arrow runs up from
@@ -321,9 +330,10 @@ let fileCount = 0;
     // Keep the row inside the text column: on a phone the word can sit at the edge of the line.
     const box = el.closest('.prose')!;
     const fit = () => {
-      row.style.setProperty('--dx', '0px');
-      const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
-      row.style.setProperty('--dx', `${Math.min(0, b.right - r.right) + Math.max(0, b.left - r.left)}px`);
+      const word = el.getBoundingClientRect(), bounds = box.getBoundingClientRect();
+      const width = row.offsetWidth;
+      const left = Math.min(word.left + (word.width - width) / 2, bounds.right - width);
+      row.style.left = `${Math.max(bounds.left, left) - word.left}px`;
     };
     document.fonts.ready.then(fit);
     addEventListener('resize', fit);
@@ -351,8 +361,7 @@ let fileCount = 0;
   .prose :global(.ring) { position: absolute; inset: -0.3em -0.32em; width: calc(100% + 0.64em); height: calc(100% + 0.6em); overflow: visible; }
   .prose :global(.ring path) { stroke-width: 1.8; vector-effect: non-scaling-stroke; }
   .prose :global(.notes) {
-    position: absolute; left: 50%; bottom: calc(100% + 1.1em); display: flex; gap: 1.6em; white-space: nowrap;
-    transform: translateX(calc(-50% + var(--dx, 0px)));
+    position: absolute; width: max-content; bottom: calc(100% + 1.1em); display: flex; gap: 1.6em; white-space: nowrap;
     font: 500 1.2em/1 Caveat, cursive; color: var(--accent);
   }
   .prose :global(.note) { position: relative; transform: rotate(calc(var(--s) * -5deg)); }
@@ -370,7 +379,25 @@ let fileCount = 0;
 
 <style>
 
-  .card { position: relative; display: grid; grid-template-columns: 180px 1fr; gap: 28px; align-items: start; }
+  .card {
+    position: relative; display: grid; grid-template-columns: 180px 1fr; grid-template-areas: 'photo header' 'photo facts';
+    gap: 22px 42px; align-items: start; margin-top: 48px;
+  }
+  .card .page-head { grid-area: header; margin: 0; }
+  .card h1 { font-size: clamp(34px, 6.5vw, 43px); }
+  .intro { margin: 14px 0 0; font: 17px/1.55 var(--serif); text-wrap: pretty; }
+  .contacts { display: flex; flex-wrap: wrap; gap: 2px 13px; }
+  .card .contacts a { background: none; text-underline-offset: 4px; text-decoration-color: var(--line); }
+  .peek-card { pointer-events: auto; max-height: calc(100dvh - 32px); overflow: auto; }
+  /* Leave room for the caption and the source link on either side of mid-screen. */
+  .peek-card.tall { width: clamp(150px, calc((50dvh - 102px) * var(--rn) + 12px), 200px); }
+  .peek-close {
+    position: absolute; z-index: 2; top: 4px; right: 4px; width: 36px; height: 36px; padding: 0;
+    font: 24px/1 var(--sans); color: #85211a; background: #f4efe2; border: 0; border-radius: 50%;
+    box-shadow: 0 1px 5px rgb(0 0 0 / 0.22);
+  }
+  .peek-close:focus-visible { outline: 2px solid #9e2b25; }
+
   /* Red string and pins (drawn by the script). */
   .strings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
   .strings :global(path) { fill: none; stroke: var(--accent); stroke-width: 1.4; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 0.25)); }
@@ -379,7 +406,7 @@ let fileCount = 0;
 
   /* The portrait as evidence: a print with a paper border, tilted and taped to the board,
      with the name below in the B.C.A. red and circled in red pen. */
-  .evidence { position: relative; margin: 14px 0 0; width: 180px; }
+  .evidence { grid-area: photo; position: relative; margin: 14px 0 0; width: 180px; }
   .print {
     position: relative; padding: 8px; background: #f4efe2; transform: rotate(-2.5deg);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 12px 22px -12px rgb(0 0 0 / 0.55);
@@ -397,12 +424,18 @@ let fileCount = 0;
   /* The signature, in my own hand (see Signature.astro): pen strokes in the theme's ink, with the B.C.A.
      mark's red dots. */
   .namesake { margin: 18px 0 0; }
-  .namesake :global(.signature) { display: block; width: 230px; height: auto; margin-inline: calc(50% - 115px); overflow: visible; }
+  .namesake :global(.signature) { display: block; width: 206px; height: auto; margin-inline: calc(50% - 103px); overflow: visible; }
   .namesake :global(path) { fill: none; stroke: var(--ink); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
   .namesake :global(.dot) { fill: var(--accent); }
-  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: baseline; }
+  dl { grid-area: facts; margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: baseline; }
   dd { margin: 0; }
-  @media (max-width: 480px) { .card { grid-template-columns: 1fr; } .evidence { margin-inline: auto; } }
+  @media (max-width: 600px) {
+    .card { grid-template-columns: 1fr; grid-template-areas: 'header' 'photo' 'facts'; margin-top: 32px; }
+    .evidence { margin-inline: auto; width: 154px; }
+    dl { padding-left: 18px; gap: 10px 12px; }
+    .contacts { column-gap: 15px; }
+    .contacts a { line-height: 1.85; }
+  }
 
   /* Booking: the portrait comes out of a Polaroid camera. The blank print slides out of a slot at its top
      edge (0 to 0.7 s), tilts as it is laid on the board, and the tape presses it down (1.1 s). The picture
@@ -434,8 +467,6 @@ let fileCount = 0;
   .booking .strings :global(g) { transform-box: fill-box; transform-origin: center; animation: pin-in 220ms ease-in calc(1750ms + var(--i) * 120ms) backwards; }
   .booking .strings :global(g.origin) { animation-delay: 1400ms; }
   @keyframes pin-in { from { opacity: 0; transform: scale(2.2); } 70% { transform: scale(0.9); } }
-  .booking dl > * { animation: fact-in 260ms ease-out calc(1750ms + var(--i) * 120ms) backwards; }
-  @keyframes fact-in { from { opacity: 0; transform: translateX(-6px); } }
   /* The signature is written stroke by stroke from 1.8 s, at the pen's own pace (each stroke's --t and
      --d come from Signature.astro). Linear, so joined strokes flow into each other; the dots tap in. */
   .booking .namesake :global(path) { stroke-dasharray: 1; animation: write var(--d) linear calc(1800ms + var(--t)) backwards; }
@@ -449,13 +480,6 @@ let fileCount = 0;
      red-pen line, as the links at the end of the home page's intro do. Hover turns the words red. */
   .prose :global(:is(a, [data-names])), h3 a { text-decoration: none; background: var(--pen) no-repeat left bottom / 100% 6px; }
   .prose :global(:is(a, [data-names]):is(:hover, :focus-visible)), h3 a:is(:hover, :focus-visible), .card dd a:is(:hover, :focus-visible) { color: var(--accent); }
-  /* The contact links on the card have no line at all; hover turns them red. */
-  .card dd a { text-decoration: none; background: none; }
-  /* Typing on scroll (see the script): one word every 26 ms. */
-  .prose :global(.typing .w) { opacity: 0; }
-  .prose :global(.typed .w) { opacity: 1; transition: opacity 0.08s calc(var(--i) * 26ms); }
-  .prose :global(.typing :is(a, [data-names])) { background-size: 0% 6px; }
-  .prose :global(.typed :is(a, [data-names])) { background-size: 100% 6px; transition: background-size 0.35s cubic-bezier(0.2, 0.9, 0.2, 1) calc(var(--i) * 26ms + 80ms); }
 
   section { margin-top: 56px; }
   section > .label { border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 8px; }
@@ -466,17 +490,38 @@ let fileCount = 0;
   .note { margin: -2px 0 6px; font: italic 15px var(--serif); color: var(--muted); }
   .paper-title { margin: 0 0 6px; font: italic 15px/1.45 var(--serif); }
 
-  /* Recognition thumbnails: a small print of the project, as in the portrait, held on with a strip
-     of red evidence tape. The whole print links to the project. */
-  .entry.thumbed { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: start; }
+  /* One focus target per case, with the award and date first. */
+  .award {
+    display: grid; width: 100%; grid-template-columns: 64px 1fr auto; gap: 5px 18px;
+    grid-template-areas: 'print title date' 'print org org' 'print action action';
+    align-items: baseline; text-align: left; padding: 8px 0; border: 0;
+    font: inherit; color: inherit; background: none;
+  }
+  .award-title { grid-area: title; font: 600 19px/1.35 var(--serif); text-wrap: pretty; }
+  .award .meta { grid-area: date; white-space: nowrap; }
+  .award-org { grid-area: org; font: 16px/1.4 var(--sans); color: var(--muted); }
+  .award-action { grid-area: action; font: 500 12px/1.6 var(--mono); color: var(--accent); margin-top: 3px; }
+  .more { display: inline-block; margin-left: 8px; font-weight: 400; color: var(--muted); }
+  .award:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  .award:focus-visible .award-title { color: var(--accent); }
+  @media (max-width: 520px) {
+    .award {
+      grid-template-columns: 56px 1fr; gap: 4px 15px;
+      grid-template-areas: 'print date' 'print title' 'print org' 'print action';
+    }
+    .award-title { font-size: 18px; }
+    .award-org { font-size: 15px; }
+  }
   .clip {
-    position: relative; display: block; width: 100%; margin-top: 10px; padding: 4px; border: 0; font: inherit; background: #f4efe2;
+    grid-area: print; align-self: start; position: relative; display: block; margin-top: 8px; padding: 4px; background: #f4efe2;
     transform: rotate(-3deg); transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.2, 1);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.18), 0 8px 14px -8px rgb(0 0 0 / 0.5);
   }
   .entry:nth-of-type(even) .clip { transform: rotate(2.5deg); }
-  .clip:is(:hover, :focus-visible) { transform: rotate(0deg) scale(1.08); }
-  .clip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (hover: hover) and (pointer: fine) {
+    .award:hover .award-title { color: var(--accent); }
+    .award:hover .clip { transform: rotate(0) scale(1.05); }
+  }
   .clip::before {
     content: 'Evidence'; position: absolute; z-index: 1; top: -7px; left: 50%; width: 58px; height: 13px;
     transform: translateX(-50%) rotate(-5deg);
@@ -528,6 +573,8 @@ let fileCount = 0;
   .file h2 { margin: 22px 0 0; }
   .file-org + h2 { margin-top: 4px; }
   .file h2 { font: 600 clamp(24px, 6vw, 30px)/1.15 var(--serif); color: #1f1c16; }
+  .file-note { margin: 6px 0 0; font: italic 14px/1.45 var(--serif); color: #6b5f4b; }
+  .file .project-link { display: inline-block; margin-top: 14px; color: #9e2b25; font: 500 15px/2 var(--sans); }
   .file-awards { list-style: none; margin: 10px 0 0; padding: 0; }
   .file-awards li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font: 15px var(--serif); border-bottom: 1px dotted rgb(42 38 32 / 0.3); }
   .file-awards .meta { color: #6b5f4b; white-space: nowrap; }
