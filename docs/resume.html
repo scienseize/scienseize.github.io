@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!-- Source of public/resume.pdf. To rebuild, from the repo root:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --no-pdf-header-footer --print-to-pdf=public/resume.pdf docs/resume.html
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ALCANTARA_Resume</title>
+<style>
+  @page { size: letter; margin: 0.4in 0.75in; }
+  * { margin: 0; padding: 0; }
+  body { font: 9.6pt/1.09 "Times New Roman", Times, serif; color: #000; }
+  a { color: #1155cc; }
+  h1 { font-size: 18pt; text-align: center; line-height: 1.1; }
+  .contact { text-align: center; }
+  h2 { font-size: 10pt; margin-top: 3pt; border-bottom: 0.75pt solid #000; }
+  .row { display: flex; justify-content: space-between; gap: 12pt; }
+  .entry { margin-top: 3pt; }
+  .sub { font-style: italic; }
+  ul { list-style: none; }
+  li { position: relative; padding-left: 0.3in; }
+  li::before { content: "●"; position: absolute; left: 0; font-family: Arial, sans-serif; font-size: 8pt; top: 1pt; }
+  .just li { text-align: justify; }
+</style>
+</head>
+<body>
+<h1>Bill C. Alcantara</h1>
+<p class="contact">AI Engineer | Manila, PH | billalcantara.dev@gmail.com | billalcantara.me | github.com/scienseize | linkedin.com/in/billalc</p>
+
+<h2>EDUCATION</h2>
+<div class="entry">
+  <div class="row"><b>iACADEMY</b><b>Makati, Philippines</b></div>
+  <div class="row sub"><span>BS Computer Science, specialization in Data Science</span><span>Expected 2027</span></div>
+  <ul class="just"><li><b>Relevant courses:</b> Machine Learning, Introduction to AI, Data Mining, Big Data Analytics, Advanced Statistics, Applied Regression, Data Structures &amp; Algorithms</li></ul>
+</div>
+
+<h2>PROJECTS &amp; RESEARCH</h2>
+<div class="entry">
+  <div class="row"><span><b>Energy Anatomy</b> | <a href="https://github.com/scienseize/energy-anatomy">github.com/scienseize/energy-anatomy</a></span><b>2026</b></div>
+  <div class="sub">Thesis; ran the experiments, co-author with Jude Joseph Garcia Jr. | PyTorch, Zeus, NVML</div>
+  <ul>
+    <li>Profiled per-component pretraining energy in 18 configurations of 3 Pythia models (160M–6.9B) on an NVIDIA T4.</li>
+    <li>Measured four memory-bound components using more energy than their share of compute in every configuration.</li>
+    <li>Tested substitutions: a memory-efficient attention kernel cut model energy by up to 41.5% with no change in output.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><span><b>Lakad</b> | <a href="https://github.com/garcieee/LKD">github.com/garcieee/LKD</a></span><b>2026</b></div>
+  <div class="sub">Team of 5, Lakad Kinetic Development | Flutter, FastAPI, Mapbox</div>
+  <ul>
+    <li>Built the full mobile app: walking routes that avoid reported hazards and barriers, AR photo reports and SOS videos.</li>
+    <li>Built the initial analytics in the city's ticket dashboard. Demoed the app to the President of Poland at the summit.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><span><b>BioSentry Intelligence</b> | <a href="https://github.com/kitchen-station/BioSentry-Intelligence">github.com/kitchen-station/BioSentry-Intelligence</a></span><b>2026</b></div>
+  <div class="sub">Developer, Kitchen team | FastAPI, React, TypeScript</div>
+  <ul>
+    <li>Built the ward simulator, a browser hospital whose patients' vital signs change over a shift, to feed the dashboard.</li>
+    <li>Modeled the adhesive biosensor patch in 3D to show how it fits together.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><span><b>PalmCards</b> | <a href="https://github.com/scienseize/Palmcards">github.com/scienseize/Palmcards</a></span><b>2026</b></div>
+  <div class="sub">Creator | Python, MediaPipe, Ollama, Claude API</div>
+  <ul>
+    <li>Built a gesture-controlled rehearsal mirror: hand gestures select text, swap words, change tone and resize paragraphs.</li>
+    <li>Built on-device take analysis (pace, fillers, pauses, pitch, gaze, posture) and a notch teleprompter that follows the voice.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><span><b>iGames</b> | <a href="https://iso-igames.vercel.app">iso-igames.vercel.app</a></span><b>2026</b></div>
+  <div class="sub">Creator, for iSO | React, TypeScript, Supabase</div>
+  <ul>
+    <li>Built the official game system for iACADEMY's senior high intramurals basketball, used for its games in Dec 2026.</li>
+    <li>Built a drift-free FIBA clock, a big-screen scoreboard and live stat entry from two phones, on a stat event log.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><b>Semiotic Validity</b><b>2025</b></div>
+  <div class="sub">Co-author with Jude Joseph Garcia Jr. and Blaise Howard Bustamante</div>
+</div>
+
+<h2>WORK EXPERIENCE</h2>
+<div class="entry">
+  <div class="row"><b>Nestle Philippines</b><b>Makati, Philippines</b></div>
+  <div class="row sub"><span>Sales Analytics and Process Optimization Intern</span><span>Sep 2025 - Dec 2025</span></div>
+  <ul>
+    <li>Built 3 region-specific Power BI sales dashboards with dynamic slicers, dynamic filters and complex data relationships.</li>
+    <li>Cut load times from about 1 minute to about 15 seconds by splitting sales by region and tuning DAX calculations.</li>
+    <li>Restructured a dual-dataset dashboard into two standalone reports for two different sales teams.</li>
+  </ul>
+</div>
+<div class="entry">
+  <div class="row"><b>Eskwelabs</b><b>Remote</b></div>
+  <div class="row sub"><span>Data Analytics Fellow</span><span>Jan 2023 - Apr 2023</span></div>
+  <ul>
+    <li>Analyzed 2019–2021 registrations of 8,000+ Naga City businesses a year across 27 barangays for a 2023 city report.</li>
+    <li>Queried the data in BigQuery with advanced SQL to isolate trends, such as renewals rising from 85% to 96%.</li>
+    <li>Turned the findings into dashboards and business-matching recommendations for the Naga chamber of commerce.</li>
+  </ul>
+</div>
+
+<h2>AWARDS</h2>
+<ul class="entry just">
+  <li><div class="row"><span>Third Prize, Innovation Track, Huawei ICT Competition Philippines 2026–2027 (BioSentry Intelligence)</span><span>Dec 2026</span></div></li>
+  <li><div class="row"><span>Best Paper and Student Best Paper Presentation Awards, I-RISE Conference 2026 (Energy Anatomy)</span><span>Nov 2026</span></div></li>
+  <li><div class="row"><span>Winner, 5th Poland–Philippines IT Business Summit Hackathon (Lakad)</span><span>Oct 2026</span></div></li>
+  <li><div class="row"><span>Third Prize, Computing Track, Huawei ICT Competition Philippines 2025–2026</span><span>Dec 2025</span></div></li>
+  <li><div class="row"><span>Student Best Paper Presentation Award, I-RISE Conference 2025 (Semiotic Validity)</span><span>Nov 2025</span></div></li>
+  <li>Grand Prize, Cloud Track, Huawei ICT Competition 2024–2025: Global Finals, Shenzhen, Top 1 of teams from 48 countries (May 2025); Regional Finals, Kuala Lumpur (Feb 2025); National Finals (Dec 2024).</li>
+  <li>Configured Hadoop, Spark and Flume for ingestion and HiveQL for aggregation; developed a MindSpore Transformer that raised BLEU from about 20 to the high 20s.</li>
+</ul>
+
+<h2>LEADERSHIP</h2>
+<div class="entry">
+  <div class="row"><b>Vice President, Internal, iMPACT (iACADEMY community development organization)</b><i>Sep 2026 - Present</i></div>
+  <ul><li>Packed 25 relief packs with the team for jeepney drivers hit by diesel price hikes.</li></ul>
+</div>
+<div class="entry">
+  <div class="row"><b>Sports Manager, iSO (iACADEMY Sports Organization)</b><i>Sep 2026 - Present</i></div>
+  <ul><li>Built Hexagames: weekly attendance rose from about 15–20 to a steady 35, and games per evening from 5 to 8.</li></ul>
+</div>
+
+<h2>SKILLS &amp; INTERESTS</h2>
+<div class="entry">
+  <div><b>ML &amp; AI:</b> PyTorch, MindSpore, MediaPipe, Ollama, Claude API, GPU energy profiling (Zeus, NVML)</div>
+  <div><b>Languages &amp; web:</b> Python, SQL, JavaScript, TypeScript, HTML, CSS, FastAPI, React, Supabase, Cloudflare Workers, D1, Git</div>
+  <div><b>Data:</b> Power BI, DAX, Google BigQuery, Hadoop, Spark, Flume, HiveQL</div>
+  <div><b>Interests:</b> Competitive Video Games, Running, Reading</div>
+</div>
+</body>
+</html>
