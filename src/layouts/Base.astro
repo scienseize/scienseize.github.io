@@ -231,6 +231,7 @@ const external = (href: string) => !href.startsWith('mailto:');
 <style is:global>
   :root {
     --bg: #f7f5ef;
+    --margin-dot: rgb(87 70 45 / 0.12);
     --ink: #17160f;
     --muted: #6b675c;
     --line: #e2ded2;
@@ -252,6 +253,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   }
   :root[data-theme='dark'] {
     --bg: #15140f;
+    --margin-dot: rgb(219 187 127 / 0.14);
     --ink: #ece8dc;
     --muted: #9c978a;
     --line: #2d2b23;
@@ -283,6 +285,23 @@ const external = (href: string) => !href.startsWith('mailto:');
     background: var(--bg);
     color: var(--ink);
     font: 17px/1.6 var(--sans);
+  }
+  @media screen and (forced-colors: none) {
+    body, footer, .terminus {
+      --grain: url('/paper-grain.png');
+      background: var(--bg) var(--grain);
+    }
+  }
+  /* Fade the dots out before the contact rail and the 640px reading column. */
+  @media screen and (min-width: 800px) and (forced-colors: none) {
+    body {
+      background-image: var(--grain),
+        linear-gradient(to right, transparent calc(50% - 540px), var(--bg) calc(50% - 360px),
+          var(--bg) calc(50% + 360px), transparent calc(50% + 540px)),
+        radial-gradient(circle, var(--margin-dot) 0.85px, transparent 1.2px);
+      background-size: auto, 100% 20px, 20px 20px;
+      background-position: left top, center top, center top;
+    }
   }
   a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
   a:hover { text-decoration-color: var(--accent); }
