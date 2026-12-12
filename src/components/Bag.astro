@@ -1,0 +1,176 @@
+---
+import { getImage } from 'astro:assets';
+import { bag } from '../site';
+
+// One optimized cutout per object. The large print reuses the thumbnail's decoded image.
+const cutouts = import.meta.glob<ImageMetadata>('../assets/bag/*.webp', { eager: true, import: 'default' });
+let count = 0;
+const files = await Promise.all(bag.filter(({ items }) => items.length).map(async ({ lot, items }) => ({
+  lot,
+  items: await Promise.all(items.map(async (item) => {
+    const no = String(++count).padStart(2, '0');
+    const src = cutouts[`../assets/bag/${item.image}`];
+    const width = Math.round(384 * src.width / Math.max(src.width, src.height));
+    const print = await getImage({ src, width, format: 'webp', quality: 80 });
+    return { ...item, no, src: print.src };
+  })),
+})));
+---
+
+{files.length > 0 && <section id="bag" aria-labelledby="bag-title">
+  <div class="heading">
+    <h2 class="label" id="bag-title">In the Bag</h2>
+    <span class="meta">{count} {count === 1 ? 'item' : 'items'}</span>
+  </div>
+
+  <!-- Independent radio groups remember the last inspected object in each file.
+       Keeping each preview beside its label lets the browser switch them without JS. -->
+  <div class="files" role="group" aria-label="Bag categories" style={`--files:${files.length}`}>
+    {files.map(({ lot, items }, i) => (
+      <>
+        <label class="tab">
+          <input type="radio" name="bag-category" checked={i === 0} aria-controls={`bag-file-${i}`} />
+          {lot}<span aria-hidden="true">{items.length}</span>
+        </label>
+        <div class:list={['inventory', { compact: items.length < 4, pairs: items.length === 4 }]}
+          id={`bag-file-${i}`} role="group" aria-label={lot} style={`--items:${items.length}`}>
+          {items.map(({ name, label, src, tilt, no, size, note }, j) => (
+            <>
+              <label class="pick">
+                <input type="radio" name={`bag-choice-${i}`} checked={j === 0}
+                  aria-describedby={`bag-info-${no}`} />
+                <img src={src} alt="" draggable="false" loading="lazy" style={`--tilt:${tilt}deg`} />
+                {label ?? name}
+              </label>
+              <div class="inspection">
+                <div class="plate">
+                  <img src={src} alt="" draggable="false" loading="lazy" />
+                  <span class="ruler" aria-hidden="true" style={`--span:${(5000 / size).toFixed(2)}%`}>5 cm</span>
+                </div>
+                <div class="record" id={`bag-info-${no}`}>
+                  <div class="number">Item {no}<span aria-hidden="true">Evidence</span></div>
+                  <h3>{name}</h3>
+                  {note && <p>{note}</p>}
+                  <small>{size} mm · longest side</small>
+                </div>
+              </div>
+            </>
+          ))}
+        </div>
+      </>
+    ))}
+  </div>
+</section>}
+
+<style>
+  #bag { margin-top: 72px; }
+  .heading {
+    display: flex; justify-content: space-between; align-items: baseline;
+    border-bottom: 1px solid var(--line); padding-bottom: 8px; margin-bottom: 20px;
+  }
+  .files {
+    --card: #eadfc4; --tab: #d7c6a1; --page: #faf6ea; --text: #32291c;
+    --red: #942d25; --faint: #655b4b; --rule: rgb(90 61 22 / 0.22);
+    display: grid; grid-template-columns: repeat(var(--files), auto); column-gap: 4px; color: var(--text);
+  }
+  :global(html[data-theme='dark']) .files {
+    --card: #322d24; --tab: #25221c; --page: #24211b; --text: #eee6d3;
+    --red: #ff9985; --faint: #c5b89e; --rule: rgb(232 205 158 / 0.23);
+  }
+  label { position: relative; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  input {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); margin: 0;
+  }
+  label:has(:focus-visible) { outline: 2px solid var(--red); outline-offset: -3px; }
+  .tab {
+    grid-row: 1; display: flex; justify-content: center; align-items: center; gap: 9px;
+    min-height: 44px; padding: 0 6px; border-radius: 7px 7px 0 0;
+    background: var(--tab); box-shadow: inset 0 -5px 5px -5px var(--rule);
+    font: 500 15px var(--sans);
+  }
+  .tab span { font: 12px var(--mono); color: var(--faint); }
+  .tab:has(:checked) { color: var(--red); background: var(--card); box-shadow: inset 0 3px var(--red); }
+  /* Stack the files in one grid cell. Their shared height reserves space for the longest note. */
+  .inventory {
+    grid-area: 2 / 1 / span 2 / -1;
+    display: grid; grid-template-columns: repeat(var(--items), minmax(0, 1fr));
+    grid-template-rows: subgrid; gap: 12px 3px;
+    background: var(--card); padding: 14px; border-radius: 0 0 6px 6px;
+    box-shadow: 0 7px 16px -10px rgb(40 26 6 / 0.26);
+  }
+  .tab:not(:has(:checked)) + .inventory, .pick:not(:has(:checked)) + .inspection { visibility: hidden; }
+  .inspection {
+    grid-area: 1 / 1 / 2 / -1;
+    display: grid; grid-template-columns: 39% 1fr; background: var(--page);
+    border: 1px solid var(--rule); box-shadow: 0 2px 2px rgb(30 21 5 / 0.08);
+  }
+  .plate {
+    display: grid; justify-items: center; align-content: center; gap: 12px;
+    padding: 17px 12px 12px; border-right: 1px dashed var(--rule);
+    --grid: color-mix(in srgb, var(--rule) 34%, transparent);
+    background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+    background-size: 16px 16px; background-position: center;
+  }
+  .plate img, .ruler { width: min(156px, 100%); min-width: 0; }
+  .plate img {
+    height: auto; aspect-ratio: 1; object-fit: contain;
+    filter: drop-shadow(1px 4px 3px rgb(34 21 4 / 0.23));
+  }
+  /* The photo's long edge fills the square, so the 5 cm bracket scales with it. */
+  .ruler { display: flex; align-items: center; justify-content: center; gap: 6px; font: 10px var(--mono); color: var(--faint); }
+  .ruler::before { content: ''; flex: none; width: var(--span); height: 5px; border: 1px solid; border-top: 0; }
+  .record { display: flex; flex-direction: column; justify-content: center; padding: 20px 24px; }
+  .number {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    color: var(--red); font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .number span {
+    transform: rotate(-5deg); border: 1.5px solid; padding: 2px 6px;
+    font: 10px var(--deco); letter-spacing: 0.18em; opacity: 0.78;
+  }
+  h3 { margin: 18px 0 0; font-size: 24px; text-wrap: balance; }
+  .record p { margin: 8px 0 0; font: 23px/1.1 Caveat, cursive; text-wrap: pretty; }
+  .record small {
+    margin-top: 18px; padding-top: 10px; border-top: 1px solid var(--rule);
+    font: 11px/1.45 var(--mono); color: var(--faint);
+  }
+  .pick {
+    display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 3px;
+    font: 13px/1.2 var(--sans); text-align: center; text-wrap: balance;
+  }
+  .pick img { width: 100%; height: 56px; object-fit: contain; transform: rotate(var(--tilt)); }
+  .pick:has(:checked) { color: var(--red); background: var(--page); box-shadow: inset 0 -2px var(--red); }
+  .pick:has(:checked)::after {
+    content: ''; position: absolute; right: 0; top: 0;
+    border: 5px solid transparent; border-top-color: var(--red); border-right-color: var(--red);
+  }
+  .pick:has(:checked) img { transform: none; }
+  @media (hover: hover) and (pointer: fine) {
+    label:hover { color: var(--red); }
+    @media (prefers-reduced-motion: no-preference) {
+      .pick img { transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1); }
+      .pick:hover img { transform: translateY(-3px); }
+    }
+  }
+  @media (max-width: 580px) {
+    .files { column-gap: 2px; }
+    .tab { padding: 0 3px; font-size: 13px; }
+    .tab span { display: none; }
+    .number span { font-size: 8px; padding: 2px 3px; letter-spacing: 0.1em; }
+    .inventory { grid-row: 2 / span 3; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 2px; padding: 9px; }
+    .inventory.pairs { grid-template-columns: 1fr 1fr; }
+    .inventory.compact { grid-template-columns: repeat(var(--items), minmax(0, 1fr)); }
+    .compact .pick { grid-row: 2 / span 2; justify-content: center; }
+    .compact .pick img { height: 84px; }
+    .plate { padding-inline: 7px; }
+    .ruler { font-size: 9px; gap: 4px; white-space: nowrap; }
+    .record { padding: 15px 11px; }
+    .number { font-size: 11px; }
+    h3 { font-size: 18px; margin-top: 10px; }
+    .record p { font-size: 20px; }
+    .record small { margin-top: 10px; padding-top: 7px; font-size: 10px; }
+    .pick { font-size: 12px; padding: 8px 2px; }
+    .pick img { height: 48px; }
+  }
+</style>
