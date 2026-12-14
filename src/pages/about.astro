@@ -474,19 +474,19 @@ let fileCount = 0;
 
   .prose { margin-top: 40px; font-size: 18px; }
   .prose :global(h2) { font-size: 24px; margin-top: 40px; }
-  /* Fade each block in over the first part of its journey into view. */
-  @media screen and (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .prose > :global(:is(h2, p):not(:focus-within)) {
-        animation: reveal-bio linear both;
-        animation-timeline: view();
-        animation-range: entry 0% cover 16%;
+  /* Keep the blur at the viewport edge so each line sharpens independently.
+     Clip it to the bio with room above for the handwritten names. */
+  @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @supports (backdrop-filter: blur(1px)) and (mask-image: linear-gradient(transparent, black)) {
+      /* Include the paper in the blur so the ink softens without a halo. */
+      .prose { clip-path: inset(-3em -6px -6px); background: var(--bg) var(--grain); }
+      .prose:not(:focus-within)::after {
+        content: ''; position: fixed; inset: auto 0 0; margin-inline: auto;
+        max-width: 640px; height: 25dvh; pointer-events: none;
+        backdrop-filter: blur(1.6px);
+        mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.25) 40%, black);
       }
     }
-  }
-  @keyframes reveal-bio {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
   }
   /* Links on this page (the photo peeks too) and the word with the friends' names already carry the
      red-pen line, as the links at the end of the home page's intro do. Hover turns the words red. */
