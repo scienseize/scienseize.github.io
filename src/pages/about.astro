@@ -49,6 +49,25 @@ let fileCount = 0;
   </script>
 
   <div class="prose"><Content /></div>
+  <script is:inline>
+    // Mark reading order once before paint. Keep links, book titles and notes intact.
+    if (CSS.supports('animation-range: entry-crossing 50%') && CSS.supports('animation-timeline: view()')) {
+      for (const paragraph of document.querySelectorAll('.prose > :is(h2, p)')) {
+        for (const node of [...paragraph.childNodes]) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          node.replaceWith(...node.textContent.split(/(\s+)/).map(part => {
+            if (!part.trim()) return part;
+            const word = document.createElement('span');
+            word.textContent = part;
+            return word;
+          }));
+        }
+        const words = [...paragraph.children];
+        words.forEach((word, i) => word.style.setProperty('--at', `${100 * (i + 0.5) / words.length}%`));
+        paragraph.classList.add('reading');
+      }
+    }
+  </script>
   <figure class="peek-card" id="preview" hidden aria-labelledby="preview-caption">
     <button type="button" aria-label="Close preview" class="peek-close">×</button>
     <img alt="" />
@@ -472,18 +491,36 @@ let fileCount = 0;
   .booking .namesake :global(.dot) { transform-box: fill-box; transform-origin: center; animation: tap 160ms ease-out calc(1800ms + var(--t)) backwards; }
   @keyframes tap { from { opacity: 0; transform: scale(2); } }
 
-  .prose { margin-top: 40px; font-size: 18px; }
-  .prose :global(h2) { font-size: 24px; margin-top: 40px; }
-  /* Keep the blur at the viewport edge so each line sharpens independently.
-     Clip it to the bio with room above for the handwritten names. */
+  .prose { margin-top: 40px; font-size: clamp(19px, 2vw, 22px); line-height: 1.52; letter-spacing: -0.015em; }
+  .prose :global(h2) { font-size: 1.22em; margin-top: 40px; }
   @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    /* Each paragraph tracks its own height as it crosses the lower quarter.
+       Overlap adjacent words so the ink darkens smoothly in either direction. */
+    .prose > :global(.reading) {
+      view-timeline: --reading block;
+      view-timeline-inset: 0 25%;
+    }
+    /* The stacked portrait pushes the opening lines lower on phones. */
+    @media (max-width: 600px) {
+      .prose > :global(.reading:first-child) { view-timeline-inset: 0 14%; }
+    }
+    .prose > :global(.reading:not(:focus-within) > *) {
+      animation-name: read-in;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --reading;
+      animation-range: entry-crossing calc(var(--at) - 0.5lh) entry-crossing calc(var(--at) + 0.5lh);
+    }
+    .prose :global(.reading > :is(a, [data-names]):hover) { animation: none; }
+    @keyframes read-in { from { opacity: 0.34; } to { opacity: 1; } }
+
     @supports (backdrop-filter: blur(1px)) and (mask-image: linear-gradient(transparent, black)) {
-      /* Include the paper in the blur so the ink softens without a halo. */
+      /* Soften just the last few lines, leaving room for the handwritten notes. */
       .prose { clip-path: inset(-3em -6px -6px); background: var(--bg) var(--grain); }
       .prose:not(:focus-within)::after {
         content: ''; position: fixed; inset: auto 0 0; margin-inline: auto;
-        max-width: 640px; height: 25dvh; pointer-events: none;
-        backdrop-filter: blur(1.6px);
+        max-width: 640px; height: 16dvh; pointer-events: none;
+        backdrop-filter: blur(1px);
         mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.25) 40%, black);
       }
     }
