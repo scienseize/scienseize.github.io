@@ -1,0 +1,150 @@
+---
+interface Props { contacts: { label: string; href: string }[] }
+const { contacts } = Astro.props;
+const icons: Record<string, string> = {
+  Instagram: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><circle cx="12" cy="12" r="3.6"/><circle cx="16.7" cy="7.3" r="0.4"/>',
+  Email: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+  GitHub: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+  LinkedIn: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 11v5M8 8v.01M12 16v-5M16 16v-3a2 2 0 0 0-4 0"/>',
+  X: '<path d="M4.5 4h4l11 16h-4z"/><path d="M19.5 4l-6.3 7.2M4.5 20l6.3-7.2"/>',
+};
+const external = (href: string) => !href.startsWith('mailto:');
+---
+<nav class="rail" aria-label="Contact">
+  <svg class="cord" width="28" height="48" viewBox="0 0 28 48" fill="none" aria-hidden="true">
+    <circle cx="14" cy="40" r="6" fill="#392d1b" stroke="#b89154" stroke-width="2.5"/>
+    <path d="M10 36a5.5 5.5 0 0 1 8 0" stroke="#f3d49a"/>
+    <path d="M14 6Q8 25 14 40Q20 26 14 6Z" stroke="currentColor" stroke-width="1.6"/>
+    <circle cx="14" cy="7" r="5" fill="#24180e" opacity=".25"/>
+    <circle cx="14" cy="5" r="4.5" fill="currentColor"/>
+    <circle cx="12.6" cy="3.6" r="1.3" fill="#fff" opacity=".65"/>
+  </svg>
+  {contacts.map((c) => (
+    <a href={c.href} aria-label={c.label} rel={external(c.href) ? 'me noopener' : undefined} target={external(c.href) ? '_blank' : undefined}>
+      {icons[c.label] ? <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={icons[c.label]} /> : c.label}
+    </a>
+  ))}
+  <span class="stub" aria-hidden="true">Contact</span>
+</nav>
+
+<dialog id="contact-sheet" aria-labelledby="contact-title">
+  <div class="contact-card">
+    <div class="heading">
+      <h2 id="contact-title">Contact<span>.</span></h2>
+      <form method="dialog">
+        <button aria-label="Close contact sheet">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>
+        </button>
+      </form>
+    </div>
+    {contacts.map((c) => (
+      <a href={c.href} rel={external(c.href) ? 'me noopener' : undefined} target={external(c.href) ? '_blank' : undefined}>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" set:html={icons[c.label]} />
+        <span>{c.label}{!external(c.href) && <small>{c.href.slice(7)}</small>}</span>
+        <span class="arrow" aria-hidden="true">↗</span>
+      </a>
+    ))}
+  </div>
+</dialog>
+
+<script>
+  const rail = document.querySelector<HTMLElement>('.rail')!;
+  // The footer repeats the links. Let keyboard users finish navigating the tag first.
+  new IntersectionObserver(([entry]) => rail.classList.toggle('away', entry.isIntersecting))
+    .observe(document.querySelector('footer')!);
+
+  const sheet = document.querySelector<HTMLDialogElement>('#contact-sheet')!;
+  document.querySelector('.contact-toggle')!.addEventListener('click', () => {
+    document.querySelector('.top')!.classList.remove('open');
+    sheet.showModal();
+  });
+  sheet.addEventListener('click', (event) => {
+    if (event.target === sheet) sheet.close();
+  });
+  matchMedia('(min-width: 800px)').addEventListener('change', (event) => {
+    if (event.matches && sheet.open) sheet.close();
+  });
+</script>
+
+<style>
+  .icon {
+    width: 22px; height: 22px; fill: none; stroke: currentColor;
+    stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round;
+  }
+  a { text-decoration: none; }
+  :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* A punched paper tag, clear of the reading column even at 800px. */
+  .rail {
+    position: fixed; z-index: 40; top: 50%; transform: translateY(-50%);
+    right: calc(50% + 304px + clamp(28px, 4vw, 60px));
+    display: grid; justify-items: center; width: 48px; padding: 28px 0 0;
+    color: var(--ink); transition: opacity 180ms;
+  }
+  .rail.away:not(:focus-within) { opacity: 0; visibility: hidden; transition: opacity 180ms, visibility 0s 180ms; }
+  .rail::before {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    clip-path: polygon(11px 0, calc(100% - 11px) 0, 100% 12px, 100% 100%, 0 100%, 0 12px);
+    background: var(--paper) var(--grain, none); border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+    border-bottom: 3px double var(--accent);
+  }
+  .cord { position: absolute; top: -26px; color: var(--accent); }
+  .rail a {
+    position: relative; display: grid; place-items: center; width: 44px; height: 44px;
+    color: color-mix(in srgb, var(--ink) 75%, var(--muted));
+    transition: color 150ms, background-color 150ms;
+  }
+  .rail a:first-of-type { color: var(--accent); }
+  .rail a:is(:hover, :focus-visible) { background: var(--bg); color: var(--accent); }
+  .rail a::after {
+    content: attr(aria-label); position: absolute; right: calc(100% + 10px);
+    padding: 6px 9px; border-radius: 3px; background: var(--ink); color: var(--bg);
+    font: 500 12px/1.3 var(--mono); pointer-events: none; opacity: 0; transition: opacity 120ms;
+  }
+  .rail a:is(:hover, :focus-visible)::after { opacity: 1; }
+  .stub {
+    width: 34px; margin: 5px 0 3px; padding: 11px 0; border-top: 1px dashed var(--muted);
+    writing-mode: vertical-rl; font: 500 10px/34px var(--mono); text-transform: uppercase; letter-spacing: 0.16em;
+  }
+  @media (max-width: 979px) {
+    .rail a::after { right: auto; left: -10px; bottom: 100%; }
+  }
+  @media (max-height: 490px) {
+    .rail { top: calc(50% + 24px); padding-bottom: 5px; }
+    .stub { display: none; }
+  }
+  @media (max-height: 360px) {
+    .rail { padding-top: 5px; }
+    .cord { display: none; }
+    .rail a { height: min(44px, 14vh); }
+  }
+  @media (max-width: 799px) { .rail { display: none; } }
+
+  :global(html:has(#contact-sheet[open])) { overflow: hidden; }
+  dialog {
+    position: fixed; inset: auto 0 0; width: min(100%, 440px); max-width: 100%; max-height: 90dvh;
+    margin: 0 auto; padding: 0; border: 0; background: var(--bg); color: var(--ink); overscroll-behavior: contain;
+    border-radius: 12px 12px 0 0; box-shadow: 0 -5px 32px #0002;
+  }
+  dialog::backdrop { background: rgb(16 15 11 / 0.5); }
+  .contact-card { padding: 0 20px calc(16px + env(safe-area-inset-bottom)); background-image: var(--grain, none); }
+  .heading {
+    display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; margin: 0 -20px;
+    background: var(--paper); border-bottom: 1px dashed var(--muted);
+  }
+  h2 { margin: 0; font: 600 26px/1.2 var(--serif); }
+  h2 span, .arrow, .contact-card a:first-of-type .icon { color: var(--accent); }
+  button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; background: none; color: inherit; border: 0; cursor: pointer; }
+  .contact-card a { display: flex; gap: 14px; align-items: center; min-height: 54px; padding: 12px 0; font: 500 17px/1.3 var(--sans); }
+  .contact-card a + a { border-top: 1px solid var(--line); }
+  .contact-card a:is(:hover, :active) { color: var(--accent); }
+  .contact-card small { display: block; margin-top: 3px; overflow-wrap: anywhere; font: 12px/1.5 var(--mono); color: var(--muted); }
+  .arrow { margin-left: auto; font-size: 19px; }
+  @media (prefers-reduced-motion: reduce) {
+    .rail, .rail.away:not(:focus-within), .rail a, .rail a::after { transition: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] { animation: contact-in 190ms ease-out; }
+    @keyframes contact-in { from { transform: translateY(24px); opacity: 0; } }
+  }
+</style>
