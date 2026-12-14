@@ -1,5 +1,5 @@
 // The home page's opening in 3D, driven by a single synchronized RAF clock so every layer moves as one:
-// an Art Deco brass booking-office shutter (Guichet No. 1) lifts to unveil a richly colored Heritage Express
+// an Art Deco brass booking-office shutter (Guichet No. 1) lifts to unveil the Heritage Express
 // station platform, the arched window sweeps past you as a micro-beveled railway ticket slides into poise,
 // a forged steel conductor's punch bites the stub, and the camera dives cleanly through the hole into the page.
 // Bake the station, arch and shutter once. A single background pass composites all three with the aperture.
@@ -13,7 +13,8 @@ import {
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 // Printed Edmondson ticket palette — stays true card stock in both themes, lit differently by day and night.
-const PAPER = '#e1d3b5', INK = '#142e40', RED = '#972c27';
+const PAPER = '#efe8d4', INK = '#17160f';
+const RED = '#832422'; // The key light lifts the printed red to the site's #9e2b25 accent.
 const W = 2.28, H = 1.2, T = 0.022, BEVEL = 0.0022;
 const STUB = 0.56, NOTCH = 0.045, R = 0.056;
 const HX = W / 2 - STUB / 2, HY = H / 2 - 0.25;
@@ -213,14 +214,14 @@ function faces(day: string, mobile: boolean) {
   g.fillRect(0, 0, logW, logH);
 
   const age = g.createRadialGradient(logW / 2, logH / 2, logH * 0.28, logW / 2, logH / 2, logW * 0.62);
-  age.addColorStop(0, 'rgb(120 85 30 / 0)');
-  age.addColorStop(1, 'rgb(106 67 22 / 0.37)');
+  age.addColorStop(0, 'rgb(105 85 48 / 0)');
+  age.addColorStop(1, 'rgb(105 85 48 / 0.32)');
   g.fillStyle = age;
   g.fillRect(0, 0, logW, logH);
 
   g.save();
   g.beginPath(); g.rect(64, 64, perf - 140, logH - 128); g.clip();
-  g.strokeStyle = 'rgb(37 76 86 / 0.17)'; g.lineWidth = 1.6;
+  g.strokeStyle = 'rgb(89 78 53 / 0.17)'; g.lineWidth = 1.6;
   const waveCount = mobile ? 22 : 28, stepX = mobile ? 20 : 16;
   for (let k = 0; k < waveCount; k++) {
     g.beginPath();
@@ -246,7 +247,7 @@ function faces(day: string, mobile: boolean) {
   g.lineWidth = 14;
   g.strokeRect(0, 0, logW, logH);
 
-  const wearTile = paperTile('transparent', 'rgb(229 208 161 / 0.45)', 'rgb(229 208 161 / 0.16)', mobile ? 18 : 24, mobile ? 340 : 460, 41, tileS);
+  const wearTile = paperTile('transparent', 'rgb(239 232 212 / 0.45)', 'rgb(239 232 212 / 0.16)', mobile ? 18 : 24, mobile ? 340 : 460, 41, tileS);
   g.fillStyle = g.createPattern(wearTile, 'repeat')!;
   g.fillRect(0, 0, logW, logH);
 
@@ -267,7 +268,7 @@ function studioEnv(renderer: WebGLRenderer) {
   const box = new Scene();
   const unit = new BoxGeometry(1, 1, 1);
   const room = new Mesh(unit, new MeshBasicMaterial({
-    color: new Color().setRGB(0.09, 0.12, 0.16),
+    color: new Color().setRGB(0.13, 0.12, 0.10),
     side: BackSide,
   }));
   room.scale.set(24, 24, 24);
@@ -279,7 +280,7 @@ function studioEnv(renderer: WebGLRenderer) {
     box.add(m);
   };
   addPanel(4.2, 3.8, 3.2, [-6, 5, 5], [8, 7, 0.2]);
-  addPanel(3.4, 3.7, 4.3, [7, 2, 4], [4, 8, 0.2]);
+  addPanel(3.8, 3.75, 3.6, [7, 2, 4], [4, 8, 0.2]);
   addPanel(3.8, 3.7, 3.5, [0, 8, 2], [14, 0.2, 5]);
   addPanel(2.6, 2.4, 2.0, [-2, 0, 9], [1.8, 12, 0.2]);
   // The steel is the smoothest surface at roughness 0.26. A 64px face resolves down to 0.11.
@@ -441,8 +442,8 @@ async function bakeBackdropTextures(
   const ink = rootCS.getPropertyValue('--ink').trim() || '#17160f';
   const muted = rootCS.getPropertyValue('--muted').trim() || '#6b675c';
   const accent = rootCS.getPropertyValue('--accent').trim() || '#9e2b25';
-  const signTxt = boxCS.getPropertyValue('--sign-txt').trim() || '#f5ebd4';
-  const medTxt = boxCS.getPropertyValue('--g-medallion-txt').trim() || '#f4ead2';
+  const signTxt = boxCS.getPropertyValue('--sign-txt').trim() || '#f7f5ef';
+  const dispatchTxt = boxCS.getPropertyValue('--dispatch-txt').trim() || signTxt;
   const timeTxt = box.querySelector('#guichet-time')?.textContent?.trim() || '--:--';
 
   // 1. Station canvas + crisp PLATFORM 1 Limelight sign text
@@ -462,9 +463,9 @@ async function bakeBackdropTextures(
   gCtx.scale(gW / gVb[2], gH / gVb[3]);
   gCtx.translate(-gVb[0], -gVb[1]);
   gCtx.font = '500 13px "Fira Code"';
-  fillTracked(gCtx, [['NO. 1', medTxt]], 800, 424, 2.34);
+  fillTracked(gCtx, [['NO. 1', signTxt]], 800, 424, 2.34);
   gCtx.font = '500 12px "Fira Code"';
-  fillTracked(gCtx, [['B.C.A. RAILWAY  ·  FIRST CLASS  ·  ', '#ffe1a3'], ['ISSUING', '#fff5d9']], 800, 794, 2.16);
+  fillTracked(gCtx, [['B.C.A. RAILWAY  ·  FIRST CLASS  ·  ', signTxt], ['ISSUING', dispatchTxt]], 800, 794, 2.16);
   gCtx.restore();
 
   // 3. Shutter panel canvas + B.C.A. wordmark, booking subtitle & motto
@@ -477,7 +478,6 @@ async function bakeBackdropTextures(
   fillTracked(shCtx, [['B', ink], ['.', accent], ['C', ink], ['.', accent], ['A', ink], ['.', accent]], 800, 556, 4.8);
   shCtx.font = '500 13.5px "Fira Code"';
   fillTracked(shCtx, [[`BOOKING OFFICE · PLATFORM 1 · MANILA ${timeTxt}`, muted]], 800, 610, 1.89);
-  shCtx.globalAlpha = 0.85;
   shCtx.font = 'italic 16px Literata';
   shCtx.fillStyle = muted;
   shCtx.textAlign = 'center';
@@ -754,14 +754,14 @@ export async function play(box: HTMLElement) {
   const envRT = studioEnv(renderer);
   scene.environment = envRT.texture;
 
-  const key = new DirectionalLight(dark ? 0xffdda5 : 0xfff1da, dark ? 2.25 : 2.4);
+  const key = new DirectionalLight(dark ? 0xffe6bc : 0xfffaf0, dark ? 2.25 : 2.4);
   key.position.set(-2.9, 2.3, LIFT + 1.65);
   scene.add(key, key.target);
 
-  const hemi = new HemisphereLight(dark ? 0x6f82a8 : 0xf4f7fc, dark ? 0x261d12 : 0xdfcba6, dark ? 0.54 : 0.44);
+  const hemi = new HemisphereLight(dark ? 0x968e7d : 0xf7f5ef, dark ? 0x261f15 : 0xe2ded2, dark ? 0.54 : 0.44);
   scene.add(hemi);
 
-  const rim = new DirectionalLight(dark ? 0x8ea8d6 : 0xfff6e5, dark ? 1.15 : 0.65);
+  const rim = new DirectionalLight(dark ? 0xccc1a8 : 0xfffaf0, dark ? 1.15 : 0.65);
   rim.position.set(2.6, -1.8, LIFT + 0.8);
   scene.add(rim);
 
@@ -791,7 +791,7 @@ export async function play(box: HTMLElement) {
       #include <opaque_fragment>`,
     );
   };
-  const edge = new MeshStandardMaterial({ color: '#a37c47', roughness: 0.94, envMapIntensity: 0.48 });
+  const edge = new MeshStandardMaterial({ color: '#9c855d', roughness: 0.94, envMapIntensity: 0.48 });
 
   const { intact, punched, dot } = card();
   const ticket = new Group();
@@ -806,7 +806,7 @@ export async function play(box: HTMLElement) {
   scene.add(ticket);
 
   const moteGeo = new SphereGeometry(0.006, 5, 5);
-  const moteMat = new MeshStandardMaterial({ color: '#efe0be', roughness: 0.9, transparent: true, opacity: 0.9 });
+  const moteMat = new MeshStandardMaterial({ color: PAPER, roughness: 0.9, transparent: true, opacity: 0.9 });
   const motes: { mesh: Mesh; v: Vector3; life: number }[] = [];
   const moteCount = mobile ? 4 : 6;
   for (let i = 0; i < moteCount; i++) {
@@ -816,9 +816,9 @@ export async function play(box: HTMLElement) {
     motes.push({ mesh, v: new Vector3(), life: 0 });
   }
 
-  const steel = new MeshStandardMaterial({ color: '#939fae', metalness: 1, roughness: 0.26, envMapIntensity: 0.65 });
+  const steel = new MeshStandardMaterial({ color: '#a4a29b', metalness: 1, roughness: 0.26, envMapIntensity: 0.65 });
   const grip = new MeshStandardMaterial({ color: '#38261e', roughness: 0.52 });
-  const brass = new MeshStandardMaterial({ color: '#c8a05b', metalness: 1, roughness: 0.28, envMapIntensity: 1.15 });
+  const brass = new MeshStandardMaterial({ color: '#bc9e68', metalness: 1, roughness: 0.28, envMapIntensity: 1.15 });
   const { punch, upper, lower } = nippers(steel, grip, brass);
   punch.rotation.set(0, -Math.atan(slope(HX)), ANGLE);
   ticket.add(punch);
