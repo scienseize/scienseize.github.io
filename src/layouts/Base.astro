@@ -174,6 +174,7 @@ const external = (href: string) => !href.startsWith('mailto:');
           const { width, height } = pill.getBoundingClientRect();
           const bar = top.getBoundingClientRect();
           const folded = controls.getBoundingClientRect();
+          top.style.setProperty('--open-shift', `${(width - folded.width) / 2}px`);
           pill.style.setProperty('--bar-x', bar.width / width);
           pill.style.setProperty('--bar-y', bar.height / height);
           pill.style.setProperty('--fold-x', folded.width / width);
@@ -377,6 +378,7 @@ const external = (href: string) => !href.startsWith('mailto:');
      controls keep their hit areas and the phone dropdown never rewraps. */
   .top {
     --move: 270ms cubic-bezier(0.32, 0.72, 0.25, 1);
+    --control-color: color 180ms ease;
     --lift: calc(env(safe-area-inset-top, 0px) + 14px);
     --fold: 128px;
     --left: calc(50cqw - var(--fold) / 2);
@@ -441,7 +443,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   .mark {
     flex: 1; min-width: 0; padding: 9px 10px; font: 26px/1 var(--deco); letter-spacing: 0.02em;
     text-transform: none;
-    transition: transform var(--move), color 180ms ease;
+    transition: transform var(--move), var(--control-color);
   }
   .mark > span { display: block; transform-origin: left; transform: scale(calc(20 / 26)); transition: transform var(--move); }
   .mark span span { color: var(--accent); }
@@ -454,7 +456,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
     font: 15px/1 var(--mono); color: color-mix(in srgb, var(--bg) 70%, transparent); background: none; cursor: pointer;
     border: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); border-radius: 50%;
-    transition: transform var(--move), border-radius 180ms, border-color 180ms, background-color 180ms, color 180ms;
+    transition: transform var(--move), border-radius 180ms, border-color 180ms, background-color 180ms, var(--control-color);
   }
   #theme:hover { color: var(--bg); background: color-mix(in srgb, var(--bg) 12%, transparent); }
   .top.flat #theme {
@@ -479,6 +481,27 @@ const external = (href: string) => !href.startsWith('mailto:');
     .pill { transform: none; pointer-events: auto; }
     .pill::after { transform: none; border-radius: 22px; }
     .pill-links { opacity: 1; clip-path: inset(0); transition-duration: 270ms, 190ms; }
+  }
+
+  @media (min-width: 641px) and (hover: hover) {
+    /* One opaque surface keeps the edges together. Switch the lettering at
+       the midpoint so it never fades through the same grey as the background. */
+    .top { --control-color: color 100ms steps(2, jump-none); }
+    .top.ready .pill::before { content: none; }
+    .pill::after {
+      transition: transform var(--move), border-radius var(--move), background-color 100ms linear, box-shadow 100ms ease;
+    }
+    .top.flat .pill::after { opacity: 1; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+
+    /* When returning from hover, keep the incoming links to the left of the
+       theme button and clip the outgoing links as the button passes them. */
+    .top:not(.flat):is(.open, :has(:focus-visible)) {
+      .bar-links { transform: translateX(calc(-1 * var(--travel) - 5px - var(--open-shift))) scale(0.75); }
+    }
+    .top.flat .pill-links {
+      clip-path: inset(0 50% 0 max(100%, var(--travel) + 5px));
+      transition: opacity 80ms ease, clip-path var(--move);
+    }
   }
 
   @media (max-width: 799px) {
