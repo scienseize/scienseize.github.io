@@ -81,26 +81,21 @@ const external = (href: string) => !href.startsWith('mailto:');
     </script>
   </head>
   <body>
-    <!-- The header: a plain bar. On phones, scrolling folds it to a pill with the mark, which opens on a tap,
-         hover or focus. The styles and the script below say how. -->
-    <header class="top flat">
-      <div class="pill">
-        <div class="controls">
-          <a class="mark" href="/" aria-label={`${site.name}, home`}>
-            <span>B<span>.</span>C<span>.</span>A<span>.</span></span>
-          </a>
-          <button class="contact-toggle" type="button" aria-haspopup="dialog" aria-controls="contact-sheet"><span>Contact</span></button>
-          <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
-        </div>
-        <nav class="pill-links" aria-label="Pages" inert>
-          <a class="view-link" href={onProjects ? '/' : '/projects/'}><span>{onProjects ? 'Home' : 'Projects'}</span><sup aria-hidden="true" hidden={onProjects}>{count}</sup></a>
-          {pages.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
-        </nav>
-      </div>
+    <!-- The header: a plain bar that stays at the top of the window. On phones the mark shortens to B. and Contact to an
+         envelope, so every link fits on the one row. -->
+    <header class="top">
+      <a class="mark" href="/" aria-label={`${site.name}, home`}>
+        <span>B<span>.</span></span><span class="rest">C<span>.</span>A<span>.</span></span>
+      </a>
       <nav class="bar-links" aria-label="Pages">
         <a class="view-link" href={onProjects ? '/' : '/projects/'}><span>{onProjects ? 'Home' : 'Projects'}</span><sup aria-hidden="true" hidden={onProjects}>{count}</sup></a>
         {pages.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
       </nav>
+      <button class="contact-toggle" type="button" aria-haspopup="dialog" aria-controls="contact-sheet" aria-label="Contact">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+        <span>Contact</span>
+      </button>
+      <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
     </header>
 
     <InkBackdrop />
@@ -139,65 +134,6 @@ const external = (href: string) => !href.startsWith('mailto:');
       };
       tick();
       setInterval(tick, 1000);
-
-      // Keep both link layouts stable while the controls travel between them.
-      {
-        const top = document.querySelector('.top');
-        const pill = top.querySelector('.pill');
-        const barLinks = top.querySelector('.bar-links');
-        const pillLinks = top.querySelector('.pill-links');
-        const controls = pill.querySelector('.controls');
-
-        // Measure only on resize or font changes, never on a scroll frame.
-        const sizes = new ResizeObserver(() => {
-          const { width, height } = pill.getBoundingClientRect();
-          const bar = top.getBoundingClientRect();
-          const folded = controls.getBoundingClientRect();
-          pill.style.setProperty('--bar-x', Math.min(bar.width, 640) / width);
-          pill.style.setProperty('--bar-y', bar.height / height);
-          pill.style.setProperty('--fold-x', folded.width / width);
-          pill.style.setProperty('--fold-y', folded.height / height);
-          top.classList.add('ready');
-        });
-        for (const element of [top, pill, controls]) sizes.observe(element);
-
-        const phone = matchMedia('(max-width: 640px)');
-        const touch = matchMedia('(hover: none)').matches;
-        let flat = true;
-        let openedAt = 0;
-        const update = () => {
-          // Only phones fold the bar. Separate thresholds keep small scroll reversals from restarting the transition.
-          const y = scrollY;
-          const next = !phone.matches || y <= (flat ? 8 : 2);
-          if (flat !== next) {
-            flat = next;
-            top.classList.toggle('flat', flat);
-            top.classList.remove('open');
-            barLinks.inert = !flat;
-            pillLinks.inert = flat;
-          }
-          if (touch && top.classList.contains('open') && Math.abs(y - openedAt) >= 8) top.classList.remove('open');
-        };
-        update();
-        addEventListener('scroll', update, { passive: true });
-        phone.addEventListener('change', update);
-        if (!touch) {
-          // A scroll can move the pill under a stationary cursor. Only open on
-          // deliberate pointer movement, and keep the buttons under the cursor.
-          controls.addEventListener('pointermove', (e) => {
-            if (!flat && !top.classList.contains('open') && !e.target.closest('button')) top.classList.add('open');
-          });
-          pill.addEventListener('pointerleave', () => top.classList.remove('open'));
-        } else {
-          pill.addEventListener('click', (e) => {
-            if (flat || !e.detail || top.classList.contains('open') || e.target.closest('button')) return;
-            e.preventDefault();
-            openedAt = scrollY;
-            top.classList.add('open');
-          });
-          document.addEventListener('pointerdown', (e) => { if (!pill.contains(e.target)) top.classList.remove('open'); });
-        }
-      }
 
       document.getElementById('theme').addEventListener('click', () => {
         const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -339,143 +275,64 @@ const external = (href: string) => !href.startsWith('mailto:');
   main { max-width: 640px; margin: 0 auto; padding: 40px 16px 0; }
   main:focus { outline: none; } /* focused by script when the view changes */
 
-  /* Keep both sets of links laid out. Scale the background independently so the
-     controls keep their hit areas and the phone dropdown never rewraps. */
+  /* The bar is as wide as the reading column (main's 640px), and its contents line up with the text. */
   .top {
-    --move: 270ms cubic-bezier(0.32, 0.72, 0.25, 1);
-    --control-color: color 180ms ease;
-    --lift: calc(env(safe-area-inset-top, 0px) + 14px);
-    --fold: 128px;
-    /* The bar is as wide as the reading column (main's 640px), and its contents line up with the text. */
-    --edge: max(0px, 50cqw - 320px);
-    --gutter: calc(var(--edge) + 16px);
-    --left: calc(50cqw - var(--fold) / 2);
-    --travel: calc(var(--left) - var(--gutter));
-    position: fixed; z-index: 45; inset: 0 0 auto; height: 38px; container-type: inline-size;
-    pointer-events: none; font: 13px/1.5 var(--mono);
+    position: fixed; z-index: 45; inset: 0 0 auto; max-width: 640px; height: 38px; margin: 0 auto; padding: 0 16px;
+    display: flex; align-items: center; gap: 16px;
+    background: var(--bg); box-shadow: 0 1px 0 var(--line); font: 13px/1.5 var(--mono);
   }
   .top a { color: inherit; text-decoration: none; white-space: nowrap; border-radius: 999px; }
   .top :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .top.flat { pointer-events: auto; }
-  .pill, .bar-links, .controls > * { will-change: transform; }
-  .top.flat:not(.ready) { background: var(--bg); box-shadow: 0 1px 0 var(--line); clip-path: inset(0 var(--edge) -1px); }
-  .bar-links {
-    position: absolute; right: calc(var(--gutter) + 51px); top: 0; height: 100%;
-    display: flex; align-items: center; gap: 16px; color: var(--muted);
-    transform-origin: right center; transform: translateX(calc(-1 * var(--travel) - 5px)) scale(0.75);
-    opacity: 0; transition: transform var(--move), opacity 90ms ease;
-  }
-  .top.flat .bar-links {
-    opacity: 1; transform: none;
-    transition: transform var(--move), opacity 220ms cubic-bezier(0.6, 0, 0.4, 1);
-  }
+  .bar-links { display: flex; align-items: center; gap: 16px; color: var(--muted); }
   .bar-links a:is(:hover, [aria-current]) { color: var(--ink); }
   .view-link sup { margin-left: 3px; font-size: 0.7em; line-height: 0; }
   /* The way to the projects stands out from the other links, as a solid label. */
   .bar-links a[href='/projects/'] { padding: 1px 6px; border-radius: 2px; background: var(--ink); color: var(--bg); }
   .bar-links a[href='/projects/']:hover { background: var(--accent); }
-  .top nav:not([inert]) a[aria-current] { view-transition-name: nav-thumb; }
+  .bar-links a[aria-current] { view-transition-name: nav-thumb; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 
-  .pill {
-    position: absolute; top: var(--lift); inset-inline: 0; margin-inline: auto;
-    width: max-content; max-width: calc(100% - 24px); display: flex; isolation: isolate;
-    pointer-events: none; transform: translateX(calc(50% - var(--fold) / 2)); transition: transform var(--move);
-    color: var(--bg); font: 500 12px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase;
-  }
-  /* Both surfaces follow the same edges, even if a scroll reverses mid-flight. */
-  .top.ready .pill::before, .top.ready .pill::after { content: ''; }
-  .pill::before, .pill::after {
-    position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    transform-origin: top left; transform: translate(0, 0) scale(var(--fold-x), var(--fold-y));
-    will-change: transform, opacity;
-    transition: transform var(--move), opacity 180ms ease;
-  }
-  .pill::before { background: var(--bg); box-shadow: 0 1px 0 var(--line); opacity: 0; }
-  .pill::after {
-    background: var(--ink); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
-    border-radius: calc(22px / var(--fold-x)) / calc(22px / var(--fold-y));
-    transition: transform var(--move), opacity 180ms ease, border-radius var(--move);
-  }
-  .top.flat .pill::before, .top.flat .pill::after {
-    transform: translate(calc(var(--edge) - var(--left)), calc(-1 * var(--lift))) scale(var(--bar-x), var(--bar-y));
-  }
-  .top.flat .pill::before { opacity: 1; }
-  .top.flat .pill::after { opacity: 0; }
-  .controls {
-    display: flex; align-items: center; flex: none; width: var(--fold); height: 44px; padding: 5px;
-    pointer-events: auto;
-  }
-  .top.flat .controls { pointer-events: none; }
-  .top.flat .controls > * { pointer-events: auto; }
-  .mark {
-    flex: 1; min-width: 0; padding: 9px 10px; font: 26px/1 var(--deco); letter-spacing: 0.02em;
-    text-transform: none;
-    transition: transform var(--move), var(--control-color);
-  }
-  .mark > span { display: block; transform-origin: left; transform: scale(calc(20 / 26)); transition: transform var(--move); }
+  .mark { display: flex; align-items: center; height: 38px; margin-right: auto; font: 26px/1 var(--deco); letter-spacing: 0.02em; }
   .mark span span { color: var(--accent); }
-  .top.flat .mark > span { transform: none; }
-  .top.flat .mark {
-    color: var(--ink);
-    transform: translate(calc(-1 * var(--travel) - 15px), calc(-3px - var(--lift)));
-  }
   #theme {
-    flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
-    font: 15px/1 var(--mono); color: color-mix(in srgb, var(--bg) 70%, transparent); background: none; cursor: pointer;
-    border: 1px solid color-mix(in srgb, var(--bg) 30%, transparent); border-radius: 50%;
-    transition: transform var(--move), border-radius 180ms, border-color 180ms, background-color 180ms, var(--control-color);
-  }
-  #theme:hover { color: var(--bg); background: color-mix(in srgb, var(--bg) 12%, transparent); }
-  .top.flat #theme {
-    transform: translate(calc(var(--travel) + 5px), calc(-3px - var(--lift))) scaleY(calc(30 / 34));
-    border-color: var(--line); border-radius: 4px; background: none; color: var(--ink);
+    flex: none; width: 34px; height: 30px; display: grid; place-items: center; padding: 0;
+    font: 15px/1 var(--mono); color: var(--ink); background: none; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 4px;
   }
   .contact-toggle { display: none; }
-  .pill-links {
-    display: flex; flex-direction: column; align-items: stretch; padding: 0 5px 5px; white-space: nowrap;
-    opacity: 0; clip-path: inset(0 0 100%); transition: clip-path var(--move), opacity 110ms ease;
-  }
-  .pill-links a { padding: 12px 16px; border-radius: 14px; font-size: 13px; color: color-mix(in srgb, var(--bg) 60%, transparent); transition: color 0.16s; }
-  .pill-links a:hover { color: var(--bg); }
-  .pill-links a[aria-current] { background: var(--bg); color: var(--ink); }
-  .pill-links a:last-of-type { margin-top: 4px; color: var(--bg); border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); }
-  .pill-links a:last-of-type:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
-  .top:not(.flat):is(.open, :has(:focus-visible)) {
-    .pill { transform: none; pointer-events: auto; }
-    .pill::after { transform: none; border-radius: 22px; }
-    .pill-links { opacity: 1; clip-path: inset(0); transition-duration: 270ms, 190ms; }
-  }
 
-  @media (min-width: 641px) { .pill-links { display: none; } }
   @media (max-width: 799px) {
-    .top { --fold: 215px; }
-    .bar-links { right: calc(var(--gutter) + 135px); gap: 11px; }
+    .top, .bar-links { gap: 11px; }
     .contact-toggle {
       position: relative; display: grid; place-items: center; flex: none; height: 34px;
-      padding: 0 6px 0 0; border: 0; background: none; cursor: pointer; transition: transform var(--move);
+      padding: 0; border: 0; background: none; cursor: pointer;
     }
     .contact-toggle::before { content: ''; position: absolute; inset: -5px 0; }
+    .contact-toggle svg { display: none; }
     .contact-toggle span {
       display: flex; align-items: center; gap: 6px; padding: 7px 9px 7px 10px;
       background: var(--paper); color: var(--ink); font: 500 12px/1.2 var(--mono);
       clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
     }
     .contact-toggle span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-    .top.flat .contact-toggle { transform: translate(calc(var(--travel) + 2px), calc(-3px - var(--lift))); }
   }
   @media (max-width: 640px) {
-    main { padding-top: 72px; }
-    .top { --fold: 200px; --left: calc(100cqw - var(--fold) - 12px); --travel: calc(12px - var(--gutter)); height: 70px; }
-    .bar-links { inset: auto var(--gutter) 7px; height: auto; gap: 4px; justify-content: space-between; font-size: min(13px, 3.3cqw); transform: translateY(-6px) scale(0.8); }
-    .pill { left: auto; right: 12px; width: var(--fold); flex-direction: column; }
-    .mark { padding-inline: 8px; }
-    .mark > span { transform: scale(calc(16 / 26)); }
-    .top.flat .mark { transform: translate(calc(var(--gutter) - var(--left) - 13px), calc(-3px - var(--lift))); }
+    html { scroll-padding-top: 46px; } /* keyboard focus never lands under the bar */
+    .top { gap: 0; }
+    .mark { font-size: 20px; }
+    .mark .rest, .bar-links sup, .contact-toggle span { display: none; }
+    .bar-links { flex: 1; justify-content: space-between; gap: 0; margin: 0 4px 0 10px; font: min(14px, 3vw)/1.5 var(--sans); }
+    .bar-links a { position: relative; }
+    .bar-links a::before { content: ''; position: absolute; inset: -10px -2px; } /* a taller tap area */
+    .bar-links a[href='/projects/'] { padding-inline: 5px; }
+    .contact-toggle svg { display: block; color: var(--accent); }
+    .contact-toggle { width: 28px; }
+    #theme { width: 32px; height: 38px; margin-right: -8px; border: 0; } /* the icon, not its button, ends at the text's edge */
   }
-  @media (prefers-reduced-motion: reduce) {
-    .top *, .top *::before, .top *::after { transition: none !important; }
+  @media (max-width: 359px) {
+    .top { padding-inline: 10px; }
+    .bar-links a[href='/projects/'] { padding-inline: 3px; }
   }
 
   .label {
