@@ -1,10 +1,10 @@
 <div id="landing-intro" hidden aria-hidden="true">
   <div class="paper"></div>
-  <div class="drag">
+  <div class="stage">
     <div class="wordmark">B<span class="dot">.</span><span class="tail">C<span class="dot">.</span>A<span class="dot">.</span></span></div>
-    <div class="selection">
-      <div class="box"><i></i><i></i><i></i><i></i></div>
-      <img class="cursor" src="/cursor-magnifier.svg" alt="" width="32" height="32" draggable="false" />
+    <div class="glass">
+      <div class="lens"><span>BCA</span></div>
+      <canvas></canvas>
     </div>
   </div>
 </div>
@@ -42,35 +42,65 @@
   const intro = document.querySelector<HTMLElement>('#landing-intro:not([hidden])');
   if (intro) {
     const mark = document.querySelector<HTMLElement>('.top .mark')!;
-    const drag = intro.querySelector<HTMLElement>('.drag')!;
-    const cursor = intro.querySelector('.cursor')!;
-    const box = intro.querySelector('.box')!;
-    const scale = parseFloat(getComputedStyle(mark).fontSize) / parseFloat(getComputedStyle(drag).fontSize);
+    const stage = intro.querySelector<HTMLElement>('.stage')!;
+    const glass = intro.querySelector<HTMLElement>('.glass')!;
+    const print = glass.querySelector('span')!;
+    const wordmark = stage.querySelector('.wordmark')!;
+    const zoom = 1.48;
+    const em = parseFloat(getComputedStyle(stage).fontSize);
+    const scale = parseFloat(getComputedStyle(mark).fontSize) / (em * zoom);
     const timeline = gsap.timeline({ onComplete: () => intro.dispatchEvent(new Event('complete')) });
-    intro.addEventListener('complete', () => timeline.kill(), { once: true });
+    let model: ReturnType<typeof import('../magnifier').createMagnifier>;
+    intro.addEventListener('complete', () => {
+      timeline.kill();
+      model?.dispose();
+    }, { once: true });
 
-    // Anchor the lens centre (12, 12 in the 32px artwork) to the selection corner.
-    gsap.set(cursor, { xPercent: -37.5, yPercent: -37.5, transformOrigin: '37.5% 37.5%' });
+    // Keep the magnified type registered with the paper as the lens crosses it.
+    // The lens scales around its centre, so undo that scale inside the aperture.
+    const focus = { x: 1.95, y: 1.25, size: .44, power: 1.1, tilt: 1 };
+    const focusLens = () => {
+      const { x, y, size, power, tilt } = focus;
+      glass.style.transform = `translate(${x * em}px, ${y * em}px) scale(${size})`;
+      const ratio = power / size;
+      print.style.transform = `translate(${-x * em * ratio}px, ${-y * em * ratio}px) scale(${ratio})`;
+      model?.render(tilt);
+    };
+    focusLens();
+
+    // Don't hold up the intro on slow connections or devices without WebGL.
+    import('../magnifier').then(({ createMagnifier }) => {
+      if (!intro.isConnected || timeline.time() > .7) return;
+      model = createMagnifier(glass.querySelector('canvas')!);
+      if (model) {
+        model.render(focus.tilt);
+        glass.classList.add('ready');
+      }
+    }).catch(() => { /* The CSS frame still magnifies the letters. */ });
+
+    // Draw once after all three properties advance, even if a slow frame skips ahead.
+    const approach = gsap.timeline({ onUpdate: focusLens, defaults: { ease: 'power2.inOut' } })
+      .to(focus, { x: 0, y: 0, duration: .48 }, 0)
+      .to(focus, { size: 1, tilt: 0, duration: .68 }, 0)
+      .to(focus, { power: zoom, duration: .42 }, .25);
+
     timeline
-      .fromTo(cursor, { x: '-8vw', y: '14vh', opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: .27, ease: 'power2.out' }, .06)
-      .to(cursor, { scale: .82, duration: .07, yoyo: true, repeat: 1 }, .28)
-      .set(box, { opacity: 1 }, .35)
-      .to(intro.querySelector('.selection'), { width: '100%', height: '100%', duration: .38, ease: 'power2.inOut' }, .35)
-      .to(drag, {
+      .add(approach, .07)
+      .to(glass, { opacity: 1, duration: .16 }, .08)
+      // Transfer the enlarged letters to the underlying wordmark before lifting the glass.
+      .set(wordmark, { scale: zoom }, .76)
+      .to(stage, {
         x: () => mark.getBoundingClientRect().left + mark.offsetWidth / 2 - intro.clientWidth / 2,
         y: () => mark.getBoundingClientRect().top + mark.offsetHeight / 2 - intro.clientHeight / 2,
-        scale, duration: .54, ease: 'power3.inOut',
-      }, .81)
-      .to(intro.querySelector('.paper'), { opacity: 0, duration: .45, ease: 'power2.inOut' }, .88)
-      // Counter the shrinking selection so the magnifier stays legible at the drop.
-      .to(cursor, { scale: .55 / scale, duration: .25, ease: 'power2.inOut' }, 1.02)
-      .fromTo(intro.querySelectorAll('.dot'), { scale: .1 }, { width: 'auto', opacity: 1, scale: 1, duration: .22 }, 1.04)
-      .to(box, { opacity: 0, duration: .13 }, 1.19)
-      .to(cursor, { opacity: 0, duration: .12 }, 1.28);
+        scale, duration: .6, ease: 'power3.inOut',
+      }, .8)
+      .to(glass, { opacity: 0, duration: .23, ease: 'power2.inOut' }, .84)
+      .to(intro.querySelector('.paper'), { opacity: 0, duration: .45, ease: 'power2.inOut' }, .9)
+      .fromTo(intro.querySelectorAll('.dot'), { scale: .1 }, { width: 'auto', opacity: 1, scale: 1, duration: .22 }, 1.07);
 
     // The navigation shortens B.C.A. to B. on narrow screens.
     if (!mark.querySelector<HTMLElement>('.rest')!.offsetWidth) {
-      timeline.to(intro.querySelector('.tail'), { width: 0, opacity: 0, duration: .22 }, 1.04);
+      timeline.to(intro.querySelector('.tail'), { width: 0, opacity: 0, duration: .22 }, 1.07);
     }
     // Include time spent loading GSAP in the 1.4-second intro.
     timeline.time((performance.now() - Number(intro.dataset.start)) / 1000, false);
@@ -84,22 +114,35 @@
   }
   :global(body:has(#landing-intro:not([hidden])) .top .mark) { opacity: 0; }
   .paper { position: absolute; inset: 0; background: var(--bg) var(--grain, none); }
-  .drag { position: relative; padding: .04em .14em; font: min(26vw, 25vh, 176px)/1 var(--deco); letter-spacing: .02em; }
+  .stage { position: relative; font: min(17vw, 11vh, 122px)/1 var(--deco); letter-spacing: .02em; font-kerning: none; }
   .wordmark, .tail { display: flex; white-space: nowrap; }
   .tail { overflow: hidden; }
   .dot { width: 0; display: flex; justify-content: center; color: var(--accent); opacity: 0; transform-origin: center 80%; }
-  .selection { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-  .box {
-    position: absolute; inset: 0; opacity: 0; color: #3677ed;
-    border: 2px solid; background: rgb(70 136 255 / .18);
+
+  .glass {
+    position: absolute; top: 50%; left: 50%; width: 3.9em; height: 3.9em; margin: -1.95em;
+    opacity: 0; filter: drop-shadow(.04em .09em .07em rgb(26 14 4 / .28));
   }
-  .box i { position: absolute; width: 10px; height: 10px; border: 2px solid; background: white; }
-  .box i:nth-child(1) { left: -6px; top: -6px; }
-  .box i:nth-child(2) { right: -6px; top: -6px; }
-  .box i:nth-child(3) { right: -6px; bottom: -6px; }
-  .box i:nth-child(4) { left: -6px; bottom: -6px; }
-  .cursor {
-    position: absolute; left: 100%; top: 100%; width: clamp(40px, 4.5vw, 60px); height: auto; max-width: none;
-    opacity: 0; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / .2));
+  .lens {
+    position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 50%;
+    background: var(--bg) var(--grain, none);
+  }
+  .lens::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: inset .04em .08em .19em rgb(34 23 12 / .3), inset -.05em -.06em .2em rgb(145 193 200 / .28);
+  }
+  canvas { position: absolute; inset: -10% auto auto -10%; width: 180%; height: 180%; }
+
+  /* A lightweight frame while the 3D model loads, also used without WebGL. */
+  .glass:not(.ready) .lens { box-shadow: 0 0 0 .04em #5b3517, 0 0 0 .14em #c79952, 0 0 0 .19em #56351b; }
+  .glass:not(.ready)::before {
+    content: ''; position: absolute; left: calc(50% - .24em); top: 50%; width: .48em; height: 3em;
+    box-sizing: border-box; transform-origin: 50% 0; transform: rotate(-45deg) translateY(2.08em); border-radius: .13em .13em .22em .22em;
+    background: linear-gradient(90deg, #260f07, #864326 34%, #331008 74%, #170904);
+    border-block: .38em solid #b0803d;
+  }
+  @media (max-aspect-ratio: 4/5) {
+    .stage { font-size: min(17vw, 10.25vh, 122px); }
+    .glass:not(.ready)::before { transform: rotate(-25deg) translateY(2.08em); }
   }
 </style>
