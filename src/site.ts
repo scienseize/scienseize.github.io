@@ -1,11 +1,14 @@
 // All the site content that is not a blog post lives here.
 // Projects live in src/content/projects/*.md. Photos for the home page go in public/.
 
+const internship = { year: 2027, earliestMonth: 'January' };
+
 export const site = {
+  internship,
   name: 'Bill C. Alcantara',
   // Used in the home heading, page descriptions, link previews and structured data.
   role: 'AI engineer',
-  description: 'Bill C. Alcantara, an AI engineer in Manila who builds AI applications end to end, then takes them apart.',
+  description: `Bill C. Alcantara, AI engineer and computer science student in Manila. Open to internships starting as early as ${internship.earliestMonth} ${internship.year}.`,
   // The line under the name in the footer.
   tagline: 'AI engineer in Manila. I build AI applications end to end, then take them apart.',
   // The 1200 × 630 card shown when a link to the site is shared. Link previews (LinkedIn, Slack, X)
@@ -63,6 +66,7 @@ export const about = {
   facts: [
     { label: 'Current', value: 'Senior Data Science Student, Engineer' },
     { label: 'Based', value: 'Manila, PH (UTC+8)' },
+    { label: 'Internships', value: `Available as early as ${internship.earliestMonth}\u00a0${internship.year}` },
   ],
 };
 
