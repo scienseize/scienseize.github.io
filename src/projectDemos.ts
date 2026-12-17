@@ -1,12 +1,14 @@
-// A card and its full-size case share a clip, but only the visible player should run.
-const motion = matchMedia('(prefers-reduced-motion: reduce)');
+// Touch and reduced-motion visitors use the play button or native video controls.
+const hover = matchMedia('(any-hover: hover) and (prefers-reduced-motion: no-preference)');
 const demos = document.querySelectorAll<HTMLVideoElement>('video.demo');
 
 for (const video of demos) {
-  const button = video.closest('.mount')?.querySelector<HTMLButtonElement>('.demo-toggle');
+  const card = video.closest<HTMLElement>('.mount');
+  const button = card?.querySelector<HTMLButtonElement>('.demo-toggle');
   const sheet = video.closest('dialog');
+  const target = card ?? video;
   let visible = false;
-  let autoplay = !motion.matches;
+  let preview: 'idle' | 'hovered' | 'paused' = 'idle';
 
   function updateButton() {
     if (!button) return;
@@ -16,13 +18,32 @@ for (const video of demos) {
 
   const active = () => visible && !document.hidden && document.querySelector('dialog[open]') === sheet;
   function sync() {
-    if (!active() || !autoplay) {
+    if (!active()) {
       video.pause();
-    } else if (video.paused) {
+    } else if (preview === 'hovered' && video.paused) {
       // A browser may require a tap, even for a muted video.
       video.play().catch(updateButton);
     }
   }
+
+  function endPreview() {
+    if (preview === 'idle') return;
+    preview = 'idle';
+    video.pause();
+    // Seeking to zero would show the first frame instead of the original poster.
+    video.load();
+    updateButton();
+  }
+
+  target.addEventListener('pointerenter', (event) => {
+    if (event.pointerType !== 'mouse' || !hover.matches || !video.paused) return;
+    preview = 'hovered';
+    sync();
+  });
+  target.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') endPreview();
+  });
+  hover.addEventListener('change', endPreview);
 
   if (button) {
     button.hidden = false;
@@ -33,12 +54,11 @@ for (const video of demos) {
     });
   }
   video.addEventListener('play', () => {
-    autoplay = true;
+    if (preview === 'paused') preview = 'hovered';
     updateButton();
   });
   video.addEventListener('pause', () => {
-    // Preserve a manual pause when the visitor scrolls away and back.
-    if (active()) autoplay = false;
+    if (preview === 'hovered' && active() && video.paused) preview = 'paused';
     updateButton();
   });
   video.addEventListener('error', () => {
@@ -50,10 +70,6 @@ for (const video of demos) {
     visible = entry.intersectionRatio >= 0.25;
     sync();
   }, { threshold: 0.25 }).observe(video);
-  motion.addEventListener('change', () => {
-    autoplay = !motion.matches;
-    sync();
-  });
   document.addEventListener('visibilitychange', sync);
   document.addEventListener('toggle', sync, true);
 }
