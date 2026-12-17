@@ -32,10 +32,7 @@ const external = (href: string) => !href.startsWith('mailto:');
 
 <script>
   const sheet = document.querySelector<HTMLDialogElement>('#contact-sheet')!;
-  for (const opener of document.querySelectorAll('.contact-toggle, [data-contact]')) opener.addEventListener('click', () => {
-    document.querySelector('.top')!.classList.remove('open');
-    sheet.showModal();
-  });
+  for (const opener of document.querySelectorAll('.contact-toggle, [data-contact]')) opener.addEventListener('click', () => sheet.showModal());
   sheet.addEventListener('click', (event) => {
     if (event.target === sheet) sheet.close();
   });
