@@ -23,6 +23,7 @@ export const GET: APIRoute = async ({ site: origin }) => {
     `- [Projects](${url('/projects/')}): every project, with write-ups`,
     `- [Writing](${url('/writing/')}): essays`,
     `- [Photos](${url('/photos/')}): competitions, hackathons and events`,
+    `- [Shelf](${url('/shelf/')}): books, manga and everyday carry`,
     '',
     '## Projects',
     ...projects.map((p) => `- [${p.data.title}](${url(`/projects/${p.id}/`)}): ${p.data.blurb} (${p.data.kind}, ${p.data.year})`),

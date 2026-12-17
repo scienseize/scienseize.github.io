@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import '../styles/fonts.css';
 import Contact from '../components/Contact.astro';
 import InkBackdrop from '../components/InkBackdrop.astro';
@@ -25,12 +26,17 @@ const person = {
   sameAs: site.socials.filter((s) => s.href).map((s) => s.href),
 };
 const links = [
-  { href: '/about/', label: 'About' },
   { href: '/projects/', label: 'Projects' },
-  { href: '/writing/', label: 'Writing' },
+  { href: '/about/', label: 'About' },
+  { href: '/shelf/', label: 'Shelf' },
   { href: '/photos/', label: 'Photos' },
+  { href: '/writing/', label: 'Writing' },
   { href: '/resume.pdf', label: 'Resume' },
 ];
+// In the nav, Projects carries its count, and on the Projects page it reads Home instead (Home.astro swaps the two in place).
+const [, ...pages] = links;
+const onProjects = Astro.url.pathname.startsWith('/projects/');
+const count = String((await getCollection('projects')).length).padStart(2, '0');
 // Lead with email in the contact tag. Keep the footer's social link order.
 const order = ['Instagram', 'Email', 'GitHub', 'LinkedIn', 'X'];
 const rank = (label: string) => (order.indexOf(label) + 1) || order.length + 1;
@@ -78,8 +84,8 @@ const external = (href: string) => !href.startsWith('mailto:');
     </script>
   </head>
   <body>
-    <!-- The header: the plain bar at the top of the page; scrolled, a pill folded to the mark that opens on hover,
-         focus or (on touch screens) a tap. The styles and the script below say how. -->
+    <!-- The header: a plain bar. On phones, scrolling folds it to a pill with the mark, which opens on a tap,
+         hover or focus. The styles and the script below say how. -->
     <header class="top flat">
       <div class="pill">
         <div class="controls">
@@ -90,18 +96,19 @@ const external = (href: string) => !href.startsWith('mailto:');
           <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
         </div>
         <nav class="pill-links" aria-label="Pages" inert>
-          {links.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
-          <time class="clk" aria-hidden="true"></time>
+          <a class="view-link" href={onProjects ? '/' : '/projects/'}><span>{onProjects ? 'Home' : 'Projects'}</span><sup aria-hidden="true" hidden={onProjects}>{count}</sup></a>
+          {pages.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
         </nav>
       </div>
       <nav class="bar-links" aria-label="Pages">
-        {links.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
+        <a class="view-link" href={onProjects ? '/' : '/projects/'}><span>{onProjects ? 'Home' : 'Projects'}</span><sup aria-hidden="true" hidden={onProjects}>{count}</sup></a>
+        {pages.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
       </nav>
     </header>
 
     <InkBackdrop />
     <Contact contacts={contacts} />
-    <main><slot /></main>
+    <main tabindex="-1"><slot /></main>
 
     <!-- Two sides: who I am at the left (name, tagline, copyright and clock), and two link columns at the
          right (the header's pages and the contacts, as text). On phones the columns drop under the name. -->
@@ -138,30 +145,20 @@ const external = (href: string) => !href.startsWith('mailto:');
       import Lenis from 'lenis';
       import 'lenis/dist/lenis.css';
       const lenis = new Lenis({ autoRaf: true, autoToggle: true, allowNestedScroll: true, prevent: (node) => node.nodeName === 'DIALOG' });
-      // Hold smooth scroll while the home intro is covering the page, then release cleanly when it finishes.
-      if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset)) {
-        lenis.stop();
-        window.addEventListener('bca:intro-done', () => lenis.start(), { once: true });
-      }
+      addEventListener('bca:view', () => lenis.scrollTo(0, { immediate: true, force: true }));
     </script>
     <script is:inline>
       // Footer clock: the local time where I am, updated every second.
       const clock = document.getElementById('clock');
       const fmt = new Intl.DateTimeFormat('en-US', { timeZone: clock.dataset.tz, timeStyle: 'medium' });
       const zone = new Intl.DateTimeFormat('en-US', { timeZone: clock.dataset.tz, timeZoneName: 'shortOffset' });
-      const short = new Intl.DateTimeFormat('en-US', { timeZone: clock.dataset.tz, timeStyle: 'short' });
-      const pillClock = document.querySelector('.top .clk');
       const tick = () => {
-        if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset) && clock.textContent) return;
         const now = new Date();
         clock.textContent = `${fmt.format(now)} ${zone.formatToParts(now).find((p) => p.type === 'timeZoneName').value.replace('GMT', 'UTC')}`;
         clock.dateTime = now.toISOString();
-        const time = `Manila ${short.format(now)}`;
-        if (pillClock.textContent !== time) pillClock.textContent = time;
       };
       tick();
       setInterval(tick, 1000);
-      window.addEventListener('bca:intro-done', tick, { once: true });
 
       // Keep both link layouts stable while the controls travel between them.
       {
@@ -176,7 +173,6 @@ const external = (href: string) => !href.startsWith('mailto:');
           const { width, height } = pill.getBoundingClientRect();
           const bar = top.getBoundingClientRect();
           const folded = controls.getBoundingClientRect();
-          top.style.setProperty('--open-shift', `${(width - folded.width) / 2}px`);
           pill.style.setProperty('--bar-x', Math.min(bar.width, 640) / width);
           pill.style.setProperty('--bar-y', bar.height / height);
           pill.style.setProperty('--fold-x', folded.width / width);
@@ -185,13 +181,14 @@ const external = (href: string) => !href.startsWith('mailto:');
         });
         for (const element of [top, pill, controls]) sizes.observe(element);
 
+        const phone = matchMedia('(max-width: 640px)');
         const touch = matchMedia('(hover: none)').matches;
         let flat = true;
         let openedAt = 0;
         const update = () => {
-          // Separate thresholds keep small scroll reversals from restarting the transition.
+          // Only phones fold the bar. Separate thresholds keep small scroll reversals from restarting the transition.
           const y = scrollY;
-          const next = y <= (flat ? 8 : 2);
+          const next = !phone.matches || y <= (flat ? 8 : 2);
           if (flat !== next) {
             flat = next;
             top.classList.toggle('flat', flat);
@@ -203,6 +200,7 @@ const external = (href: string) => !href.startsWith('mailto:');
         };
         update();
         addEventListener('scroll', update, { passive: true });
+        phone.addEventListener('change', update);
         if (!touch) {
           // A scroll can move the pill under a stationary cursor. Only open on
           // deliberate pointer movement, and keep the buttons under the cursor.
@@ -290,7 +288,6 @@ const external = (href: string) => !href.startsWith('mailto:');
       var(--beam), var(--beam-edge) 50%, transparent 72%, var(--beam-dark));
   }
   .flashlight.on { opacity: 1; }
-  :root.stamping:not([data-intro-done]) .flashlight { display: none; }
 
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
@@ -363,6 +360,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; }
 
   main { max-width: 640px; margin: 0 auto; padding: 40px 16px 0; }
+  main:focus { outline: none; } /* focused by script when the view changes */
   /* The footer spans the whole window; its side gutter grows from 16 px on phones to 48 px. */
   :root { --gutter: clamp(16px, 4vw, 48px); }
 
@@ -397,6 +395,10 @@ const external = (href: string) => !href.startsWith('mailto:');
     transition: transform var(--move), opacity 220ms cubic-bezier(0.6, 0, 0.4, 1);
   }
   .bar-links a:is(:hover, [aria-current]) { color: var(--ink); }
+  .view-link sup { margin-left: 3px; font-size: 0.7em; line-height: 0; }
+  /* The way to the projects stands out from the other links, as a solid label. */
+  .bar-links a[href='/projects/'] { padding: 1px 6px; border-radius: 2px; background: var(--ink); color: var(--bg); }
+  .bar-links a[href='/projects/']:hover { background: var(--accent); }
   .top nav:not([inert]) a[aria-current] { view-transition-name: nav-thumb; }
   @view-transition { navigation: auto; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
@@ -426,9 +428,6 @@ const external = (href: string) => !href.startsWith('mailto:');
   }
   .top.flat .pill::before { opacity: 1; }
   .top.flat .pill::after { opacity: 0; }
-  @media (min-width: 641px) {
-    .top.flat .pill::after { border-radius: 0; }
-  }
   .controls {
     display: flex; align-items: center; flex: none; width: var(--fold); height: 44px; padding: 5px;
     pointer-events: auto;
@@ -460,49 +459,24 @@ const external = (href: string) => !href.startsWith('mailto:');
   }
   .contact-toggle { display: none; }
   .pill-links {
-    display: flex; align-items: center; padding-right: 5px; white-space: nowrap;
-    opacity: 0; clip-path: inset(0 100% 0 0); transition: clip-path var(--move), opacity 110ms ease;
+    display: flex; flex-direction: column; align-items: stretch; padding: 0 5px 5px; white-space: nowrap;
+    opacity: 0; clip-path: inset(0 0 100%); transition: clip-path var(--move), opacity 110ms ease;
   }
-  .pill-links a { padding: 11px 14px; color: color-mix(in srgb, var(--bg) 60%, transparent); transition: color 0.16s; }
+  .pill-links a { padding: 12px 16px; border-radius: 14px; font-size: 13px; color: color-mix(in srgb, var(--bg) 60%, transparent); transition: color 0.16s; }
   .pill-links a:hover { color: var(--bg); }
   .pill-links a[aria-current] { background: var(--bg); color: var(--ink); }
-  .pill-links a:last-of-type {
-    margin-left: 4px; padding-block: 10px; color: var(--bg);
-    border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent);
-  }
+  .pill-links a:last-of-type { margin-top: 4px; color: var(--bg); border: 1px solid color-mix(in srgb, var(--bg) 35%, transparent); }
   .pill-links a:last-of-type:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); }
-  .clk { padding: 11px 12px 11px 8px; color: color-mix(in srgb, var(--bg) 60%, transparent); font-variant-numeric: tabular-nums; }
   .top:not(.flat):is(.open, :has(:focus-visible)) {
     .pill { transform: none; pointer-events: auto; }
     .pill::after { transform: none; border-radius: 22px; }
     .pill-links { opacity: 1; clip-path: inset(0); transition-duration: 270ms, 190ms; }
   }
 
-  @media (min-width: 641px) and (hover: hover) {
-    /* One opaque surface keeps the edges together. Switch the lettering at
-       the midpoint so it never fades through the same grey as the background. */
-    .top { --control-color: color 100ms steps(2, jump-none); }
-    .top.ready .pill::before { content: none; }
-    .pill::after {
-      transition: transform var(--move), border-radius var(--move), background-color 100ms linear, box-shadow 100ms ease;
-    }
-    .top.flat .pill::after { opacity: 1; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
-
-    /* When returning from hover, keep the incoming links to the left of the
-       theme button and clip the outgoing links as the button passes them. */
-    .top:not(.flat):is(.open, :has(:focus-visible)) {
-      .bar-links { transform: translateX(calc(-1 * var(--travel) - 5px - var(--open-shift))) scale(0.75); }
-    }
-    .top.flat .pill-links {
-      clip-path: inset(0 50% 0 max(100%, var(--travel) + 5px));
-      transition: opacity 80ms ease, clip-path var(--move);
-    }
-  }
-
+  @media (min-width: 641px) { .pill-links { display: none; } }
   @media (max-width: 799px) {
     .top { --fold: 215px; }
-    .pill-links a { padding-inline: 11px; }
-    .bar-links { right: calc(var(--gutter) + 135px); }
+    .bar-links { right: calc(var(--gutter) + 135px); gap: 11px; }
     .contact-toggle {
       position: relative; display: grid; place-items: center; flex: none; height: 34px;
       padding: 0 6px 0 0; border: 0; background: none; cursor: pointer; transition: transform var(--move);
@@ -515,19 +489,15 @@ const external = (href: string) => !href.startsWith('mailto:');
     }
     .contact-toggle span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
     .top.flat .contact-toggle { transform: translate(calc(var(--travel) + 2px), calc(-3px - var(--lift))); }
-    .clk { display: none; }
   }
   @media (max-width: 640px) {
     main { padding-top: 72px; }
     .top { --fold: 200px; --left: calc(100cqw - var(--fold) - 12px); --travel: calc(12px - var(--gutter)); height: 70px; }
-    .bar-links { inset: auto var(--gutter) 7px; height: auto; gap: 4px; justify-content: space-between; transform: translateY(-6px) scale(0.8); }
+    .bar-links { inset: auto var(--gutter) 7px; height: auto; gap: 4px; justify-content: space-between; font-size: min(13px, 3.3cqw); transform: translateY(-6px) scale(0.8); }
     .pill { left: auto; right: 12px; width: var(--fold); flex-direction: column; }
     .mark { padding-inline: 8px; }
     .mark > span { transform: scale(calc(16 / 26)); }
     .top.flat .mark { transform: translate(calc(var(--gutter) - var(--left) - 13px), calc(-3px - var(--lift))); }
-    .pill-links { flex-direction: column; align-items: stretch; padding: 0 5px 5px; clip-path: inset(0 0 100%); }
-    .pill-links a, .pill-links a:last-of-type { padding: 12px 16px; border-radius: 14px; font-size: 13px; }
-    .pill-links a:last-of-type { margin: 4px 0 0; }
   }
   @media (prefers-reduced-motion: reduce) {
     .top *, .top *::before, .top *::after { transition: none !important; }

@@ -45,15 +45,12 @@ const external = (href: string) => !href.startsWith('mailto:');
     .observe(document.querySelector('footer')!);
 
   const sheet = document.querySelector<HTMLDialogElement>('#contact-sheet')!;
-  document.querySelector('.contact-toggle')!.addEventListener('click', () => {
+  for (const opener of document.querySelectorAll('.contact-toggle, [data-contact]')) opener.addEventListener('click', () => {
     document.querySelector('.top')!.classList.remove('open');
     sheet.showModal();
   });
   sheet.addEventListener('click', (event) => {
     if (event.target === sheet) sheet.close();
-  });
-  matchMedia('(min-width: 800px)').addEventListener('change', (event) => {
-    if (event.matches && sheet.open) sheet.close();
   });
 </script>
 

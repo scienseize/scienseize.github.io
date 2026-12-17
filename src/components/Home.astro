@@ -1,31 +1,21 @@
 ---
 import { getCollection, render } from 'astro:content';
-import PostList from './PostList.astro';
 import TrainBanner from './TrainBanner.astro';
 import Bag from './Bag.astro';
 import { site, library, photos } from '../site';
 
-// The home page shows every section, each capped at 6 items with a "View all" link; the shelf is the
-// exception and holds every book. A section page (/projects/, /photos/) passes `section`
-// and shows only that section, in full.
+// Home and Projects are two views of one page: both are on / and /projects/, one of them hidden, and the first link in
+// the nav swaps them in place (see the script). /photos/ and /shelf/ each show only their own section.
 // project: on a project's own link (/projects/<slug>/), its title, added to the heading for search engines.
-interface Props { section?: 'projects' | 'photos'; project?: string }
+interface Props { section?: 'projects' | 'photos' | 'shelf'; project?: string }
 const { section, project } = Astro.props;
-const show = (s: string) => !section || section === s;
-const cap = <T,>(list: T[]) => (section ? list : list.slice(0, 6));
-const base = section ? `/${section}/` : '/'; // where a closed project sheet returns to
-const pageTitle = { projects: 'Projects', photos: 'Photos' };
-// The headline on each section page, under its label.
-const pageHead = { projects: 'Things I built.', photos: 'Places I showed up.' };
-const posts = (await getCollection('writing', (p) => !p.data.draft))
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 6);
+const views = !section || section === 'projects';
 const projects = await Promise.all(
   (await getCollection('projects'))
     .sort((a, b) => a.data.order - b.data.order)
     .map(async (p) => ({ id: p.id, ...p.data, Content: (await render(p)).Content })),
 );
-const prints = cap(photos.filter((ph) => ph.image));
+const prints = photos.filter((ph) => ph.image);
 const letter = (i: number) => String.fromCharCode(65 + i); // Exhibit A, B, C...
 // The commendation seal for award-winning projects: a serrated foil disc and a star, centred at (32, 30).
 const ring = (n: number, outer: number, inner: number, turn = 0) =>
@@ -44,46 +34,92 @@ const caption = (b: (typeof library)[number], i: number) =>
 // Wear grows with age: 0 for this year's books, 1 for 50 years or older.
 const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear() - year) / 50)).toFixed(2);
 ---
-<div data-base={base} data-page={section ? pageTitle[section] : ''} hidden></div>
-{section && <header class="page-head">
-  <p class="kicker">{pageTitle[section]}</p>
-  <h1>{pageHead[section]}{project && <span class="sr">: {project}</span>}</h1>
-</header>}
-{!section && <section class="intro">
-  <TrainBanner />
+{views && <div data-view="/" hidden={section === 'projects'}>
+<section class="intro">
   <!-- The real heading, for search engines and screen readers: name and role, in one clean line. The
-       animated greeting under it is decoration, so it is hidden from screen readers. -->
+       animated greeting under the train is decoration, so it is hidden from screen readers. -->
   <h1 class="sr">Hi, I'm {site.name}, {site.role}.</h1>
+  <div class="lede">
+    <p>data science @ <a class="hl blue" href="https://iacademy.edu.ph/programs/computing/data-science" target="_blank" rel="noopener"><img src="/logos/iacademy.png" alt="" width="28" height="32" />iACADEMY</a>, from MNL</p>
+    <p>looking for <button type="button" class="opening" data-contact aria-haspopup="dialog">{site.internshipYear} internships</button></p>
+  </div>
+  <TrainBanner />
   <p class="hello" aria-hidden="true" id="hello" data-hellos={JSON.stringify(site.hello)}><span class="pre">{site.hello[0].pre}</span><span class="name"><span class="b">B</span>ill</span><span class="post">{site.hello[0].post}</span></p>
-  <p class="tagline">
-    <em>currently</em> <span id="doing" class="doing" aria-hidden="true" data-words={JSON.stringify(site.doing)}>{site.doing[0]}</span><span class="sr">{site.doing[0]}</span>.
-  </p>
-  <p>I'm an {site.role} in Manila and a computer science senior at iACADEMY.</p>
-  <a class="availability" href={`mailto:${site.email}?subject=${site.internship.year}%20internship`}>
-    <span>
-      <strong>Open to {site.internship.year} internships</strong>
-      I can start as early as {site.internship.earliestMonth}.
-    </span>
-    <span class="reply">Email me <span aria-hidden="true">↗</span></span>
-  </a>
-  <p>
-    For <a href="/projects/energy-anatomy/" data-project="energy-anatomy">my thesis</a>, I measured how much energy transformers use during training.
-    In our tests, switching attention kernels cut model energy use by up to 41.5%.
-  </p>
-  <p>
-    As a Nestlé intern, I cut dashboard load times from about 60 to 15 seconds.
-  </p>
+  <p>measured where the energy goes when a transformer trains in <a href="/projects/energy-anatomy/" data-project="energy-anatomy">Energy Anatomy</a> and cut model energy by up to 41.5%</p>
+  <p>won the Poland–Philippines IT Business Summit Hackathon with <span class="keep"><a href="/projects/lakad/" data-project="lakad">Lakad</a>,</span> walking navigation for Makati</p>
+  <p>won the grand prize @ <a class="hl red" href="https://www.huawei.com/minisite/ict-competition-2024-2025-global/en/award.html" target="_blank" rel="noopener"><img src="/logos/huawei.png" alt="" width="112" height="84" />Huawei ICT Competition</a> global finals in Shenzhen</p>
+  <p class="aside">top 1% in Valorant, League of Legends, Rainbow Six Siege and CS:GO</p>
   <p class="outro">
-    <a href="/about/">More about me</a>
-    <a href="/resume.pdf">Resume (PDF)</a>
+    <a href="/about/">more about me</a>
+    <a href="/resume.pdf">resume (PDF)</a>
     <a href={`mailto:${site.email}`}>{site.email}</a>
   </p>
-</section>}
+</section>
+</div>}
 
-{show('projects') && <section id="exhibits">
-  {!section && <div class="head"><h2 class="label">Selected projects</h2><a class="meta" href="/projects/">View all ({projects.length})</a></div>}
+{section === 'photos' && <>
+<header class="page-head">
+  <p class="kicker">Photos</p>
+  <h1>Places I showed up.</h1>
+</header>
+<section id="photos">
+  <div class="photos">
+    {prints.map((ph) => (
+      <figure>
+        <button type="button" class="print news" data-full={ph.image} data-caption={ph.caption} aria-label={`View photo: ${ph.caption}`}>
+          <span class="halftone" aria-hidden="true"><img src={ph.image} alt="" loading="lazy" /></span>
+          <img class="crisp" src={ph.image} alt="" loading="lazy" />
+          <span class="stamp" aria-hidden="true">Classified</span>
+        </button>
+        <figcaption class="meta">{ph.caption}</figcaption>
+      </figure>
+    ))}
+  </div>
+</section>
+</>}
+
+{section === 'shelf' && <>
+<header class="page-head">
+  <p class="kicker">Shelf</p>
+  <h1>Things I keep.</h1>
+</header>
+<section id="library">
+  <div class="head"><h2 class="label">Library</h2></div>
+  <div class="casefile">
+    <span class="file-tab" aria-hidden="true">Case file · Reading</span>
+    <span class="file-stamp" aria-hidden="true">Evidence</span>
+    <div class="shelf" role="group" aria-label="Books, manga and manhwa">
+      {library.map((b, i) => (
+        <button type="button" class="book" data-kind={b.kind} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={b.title}
+          data-caption={caption(b, i)} style={`--spine:${b.color};--ink:${b.ink};--wear:${wear(b.year)}`}>
+          <span class="tome" aria-hidden="true">
+            <span class="spine">
+              <span class="t">{b.title}</span><span class="a">{initials(b.author)}</span>
+              <span class="wear"></span><span class="foxing"></span><span class="stain"></span>
+            </span>
+            <span class="front">
+              <img class="cover" src={b.cover} alt="" loading="lazy" />
+              <span class="wear"></span><span class="foxing"></span><span class="stain"></span>
+            </span>
+          </span>
+        </button>
+      ))}
+    </div>
+    <p class="log" id="shelf-caption" aria-live="polite">{caption(library[0], 0)}</p>
+    <p class="hint" id="shelf-hint" aria-hidden="true">&larr; swipe the shelf &rarr;</p>
+  </div>
+</section>
+<Bag />
+</>}
+
+{views && <div data-view="/projects/" hidden={!section}>
+<header class="page-head">
+  <p class="kicker">Projects</p>
+  <h1>Things I built.{project && <span class="sr">: {project}</span>}</h1>
+</header>
+<section id="exhibits">
   <div class="exhibits">
-    {cap(projects).map((p, i) => {
+    {projects.map((p, i) => {
       const image = p.cover ?? p.images[0];
       // Keep the original category in the full case, but don't repeat a prize on its tag.
       const kind = p.kind.split(' · ').filter((part) => part.toLowerCase() !== p.award?.toLowerCase()).join(' · ');
@@ -160,57 +196,8 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
       );
     })}
   </div>
-</section>}
-
-{!section && <section id="writing">
-  <div class="head"><h2 class="label">Writing</h2>{posts.length > 0 && <a class="meta" href="/writing/">View all</a>}</div>
-  {posts.length ? <PostList posts={posts} /> : <p class="meta">No posts yet. The first case notes are on their way.</p>}
-</section>}
-
-{show('photos') && <section id="photos">
-  {!section && <div class="head"><h2 class="label">Photos</h2><a class="meta" href="/photos/">View all</a></div>}
-  <div class="photos">
-    {prints.map((ph) => (
-      <figure>
-        <button type="button" class="print news" data-full={ph.image} data-caption={ph.caption} aria-label={`View photo: ${ph.caption}`}>
-          <span class="halftone" aria-hidden="true"><img src={ph.image} alt="" loading="lazy" /></span>
-          <img class="crisp" src={ph.image} alt="" loading="lazy" />
-          <span class="stamp" aria-hidden="true">Classified</span>
-        </button>
-        <figcaption class="meta">{ph.caption}</figcaption>
-      </figure>
-    ))}
-  </div>
-</section>}
-
-{!section && <section id="library">
-  <div class="head"><h2 class="label">Library</h2></div>
-  <div class="casefile">
-    <span class="file-tab" aria-hidden="true">Case file · Reading</span>
-    <span class="file-stamp" aria-hidden="true">Evidence</span>
-    <div class="shelf" role="group" aria-label="Books, manga and manhwa">
-      {library.map((b, i) => (
-        <button type="button" class="book" data-kind={b.kind} aria-pressed={i === 0 ? 'true' : 'false'} aria-label={b.title}
-          data-caption={caption(b, i)} style={`--spine:${b.color};--ink:${b.ink};--wear:${wear(b.year)}`}>
-          <span class="tome" aria-hidden="true">
-            <span class="spine">
-              <span class="t">{b.title}</span><span class="a">{initials(b.author)}</span>
-              <span class="wear"></span><span class="foxing"></span><span class="stain"></span>
-            </span>
-            <span class="front">
-              <img class="cover" src={b.cover} alt="" loading="lazy" />
-              <span class="wear"></span><span class="foxing"></span><span class="stain"></span>
-            </span>
-          </span>
-        </button>
-      ))}
-    </div>
-    <p class="log" id="shelf-caption" aria-live="polite">{caption(library[0], 0)}</p>
-    <p class="hint" id="shelf-hint" aria-hidden="true">&larr; swipe the shelf &rarr;</p>
-  </div>
-</section>}
-
-{!section && <Bag />}
+</section>
+</div>}
 
 <dialog class="lightbox" aria-label="Photo">
   <button type="button" class="close-case on-dark" data-close>Return the evidence</button>
@@ -218,7 +205,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   <p class="lightbox-caption"></p>
 </dialog>
 
-{show('projects') && projects.map((p, i) => (
+{views && projects.map((p, i) => (
   <dialog class="sheet" data-slug={p.id} data-title={p.title} aria-labelledby={`t-${p.id}`}>
     <div class="inner">
       <header class="running">
@@ -280,17 +267,12 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   // This script serves the home page and the section pages, so each part checks that its section is there.
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Tagline (home page only): every few seconds, take the next phrase from a shuffled deck and scramble into it, in a
-  // new font and color (the CSS sets each [data-look]). Half a beat later, the heading greets in another
-  // language, and the new words soak into the page like ink (see soak below). Bill stays.
-  const el = document.getElementById('doing');
-  if (el) {
-    const words: string[] = JSON.parse(el.dataset.words!);
-    const hello = document.getElementById('hello')!;
+  // Greeting (home page only): every few seconds it greets in another language from a shuffled deck, and the
+  // new words soak into the page like ink (see soak below). Bill stays.
+  const hello = document.getElementById('hello');
+  if (hello) {
     const hellos: { lang: string; pre: string; post: string }[] = JSON.parse(hello.dataset.hellos!);
     const [pre, post] = hello.querySelectorAll<HTMLElement>('.pre, .post');
-    const glyphs = 'abcdefghijklmnopqrstuvwxyz_<>/{}#*';
-    const looks = 6;
     // A shuffled deck: every item comes up once before any item repeats, then the deck is shuffled again.
     // The item already on screen counts as dealt, and a new round never opens with the item just shown.
     const deck = <T,>(list: T[], shown: T) => {
@@ -304,21 +286,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
         return (last = bag.shift()!);
       };
     };
-    const nextWord = deck(words, words[0]), nextHello = deck(hellos, hellos[0]), nextLook = deck([...Array(looks).keys()], 0);
-
-    const scramble = (el: HTMLElement, to: string) => {
-      if (calm) return void (el.textContent = to);
-      const start = performance.now();
-      const frame = (now: number) => {
-        const done = Math.min((now - start) / 600, 1); // 600 ms
-        const fixed = Math.floor(done * to.length);
-        el.textContent = to.slice(0, fixed) + [...to.slice(fixed)]
-          .map((c) => (c === ' ' ? ' ' : glyphs[Math.floor(Math.random() * glyphs.length)]))
-          .join('');
-        if (done < 1) requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    };
+    const nextHello = deck(hellos, hellos[0]);
 
     // The greeting soaks into the newsprint like fresh ink: the old words fade out, then each part of the
     // new greeting comes in from a blur and sharpens, the part after Bill a moment later.
@@ -340,23 +308,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
       fades.forEach((f) => f.cancel());
     };
 
-    // Each line changes every 3.5 s; they take turns, so the two animations never run at once.
-    // Wait until the opening ticket sequence finishes so visitors first meet the calm English greeting.
-    let beat = 0;
-    const startCycle = () => setInterval(() => {
-      if (document.hidden) return;
-      if (beat++ % 2 === 0) {
-        el.dataset.look = String(nextLook());
-        scramble(el, nextWord());
-      } else {
-        soak();
-      }
-    }, 1750);
-    if (document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset)) {
-      window.addEventListener('bca:intro-done', startCycle, { once: true });
-    } else {
-      startCycle();
-    }
+    setInterval(() => { if (!document.hidden) soak(); }, 3500);
   }
 
   // Library: the shelf scrolls sideways, like a coverflow. pos is a place on the shelf (0 is the first
@@ -488,10 +440,34 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   const sheets = new Map(
     [...document.querySelectorAll<HTMLDialogElement>('dialog.sheet')].map((d) => [d.dataset.slug!, d]),
   );
-  // A closed sheet returns to the page it opened from: the home page or /projects/ (data-base).
-  const page = document.querySelector<HTMLElement>('[data-base]')!;
   const siteName = document.title.split(' · ').pop()!;
-  const homeTitle = page.dataset.page ? `${page.dataset.page} · ${siteName}` : siteName;
+
+  // The two views, by their address. The first link in the nav always leads to the view that is hidden: "Projects" and
+  // their count from Home, "Home" from Projects.
+  const views = new Map([...document.querySelectorAll<HTMLElement>('[data-view]')].map((v) => [v.dataset.view!, v]));
+  const viewTitle = () => (views.get('/')?.hidden ? `Projects · ${siteName}` : siteName);
+  const showView = (path: string) => {
+    if (!views.get(path)?.hidden) return;
+    views.forEach((v, p) => { v.hidden = p !== path; });
+    document.title = viewTitle();
+    const home = path === '/';
+    document.querySelectorAll('.view-link').forEach((a) => {
+      a.setAttribute('href', home ? '/projects/' : '/');
+      a.querySelector('span')!.textContent = home ? 'Projects' : 'Home';
+      a.querySelector('sup')!.hidden = !home;
+    });
+  };
+  // Any link to either view (the nav, the logo, the footer) swaps in place and starts at the top.
+  document.addEventListener('click', (e) => {
+    const path = (e.target as Element).closest('a')?.getAttribute('href');
+    if (!path || !views.has(path) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    if (location.pathname !== path) history.pushState(null, '', path);
+    showView(path);
+    dispatchEvent(new Event('bca:view')); // Base.astro scrolls to the top
+    document.querySelector('main')!.focus({ preventScroll: true });
+  });
+
   const slugOf = (path: string) => path.match(/^\/projects\/([^/]+)\/?$/)?.[1];
 
   const shut = (d: HTMLDialogElement) => hide(d, turnOut);
@@ -518,14 +494,15 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
       if (t === d || t.closest('[data-close]')) shut(d); // `t === d` is the backdrop
     });
     d.addEventListener('close', () => {
-      document.title = homeTitle;
+      document.title = viewTitle();
       if (!slugOf(location.pathname)) return; // already closed by Back
       if (history.state?.sheet) history.back();
-      else history.replaceState(null, '', page.dataset.base); // opened from a direct link
+      else history.replaceState(null, '', '/projects/'); // opened from a direct link
     });
   });
 
   addEventListener('popstate', () => {
+    showView(location.pathname); // a sheet's address is neither view, so it opens over the current one
     const slug = slugOf(location.pathname);
     sheets.forEach((d, s) => { if (d.open && s !== slug) shut(d); });
     if (slug) open(slug, false);
@@ -583,36 +560,38 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   .name .b { font-family: var(--deco); font-weight: 400; color: var(--ink); }
   /* Skip the slow first-use fallback search for Thai in the Latin-only Literata files. */
   .hello:lang(th) .pre { font-family: Thonburi, Tahoma, 'Noto Sans Thai', sans-serif; }
-  .tagline { font: 20px var(--serif); margin: 4px 0 22px; color: var(--muted); }
   .intro p { text-wrap: pretty; }
-  .availability {
-    --stamp: color-mix(in srgb, var(--accent) 85%, var(--ink));
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    margin: 20px 0; padding-left: clamp(12px, 3vw, 20px);
-    background: var(--paper) var(--grain, none); border-block: 1px solid var(--line);
-    font: 15px/1.45 var(--sans); text-decoration: none;
+  /* Two short lines above the train, like a caption: who I am, and what I am looking for. */
+  .lede { margin-bottom: 28px; font: 18px/1.5 var(--serif); }
+  .lede p { margin: 0; }
+  .lede p + p { margin-top: 8px; }
+  /* Names that link out: a tinted chip that deepens on hover. */
+  .intro p .hl {
+    display: inline; padding: 1px 0.25em; border-radius: 2px; background: color-mix(in srgb, var(--tint) var(--deep, 16%), var(--bg));
+    color: var(--ink); font-weight: 500; text-decoration: none; white-space: nowrap; transition: background-color 0.15s;
   }
-  .availability > span:first-child { padding-block: 10px; }
-  .availability strong { display: block; font: 600 clamp(17px, 4.5vw, 18px)/1.5 var(--serif); color: var(--stamp); }
-  .reply {
-    flex: none; align-self: stretch; display: flex; align-items: center; gap: 6px;
-    padding-inline: clamp(12px, 3vw, 20px); border-left: 1px dashed var(--muted);
-    font: 500 14px var(--mono);
+  .intro p .hl:is(:hover, :focus-visible) { --deep: 32%; }
+  .hl img { display: inline-block; width: auto; height: 0.95em; margin-right: 0.3em; vertical-align: -0.1em; }
+  :global([data-theme='dark']) .blue img { filter: brightness(1.8); }
+  .blue { --tint: #2f6fb3; }
+  .red { --tint: #d0302a; }
+  .opening {
+    padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer;
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
   }
-  .availability:is(:hover, :focus-visible) .reply { background: var(--stamp); color: var(--bg); }
-  .availability:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  @media (max-width: 379px) {
-    .availability { flex-direction: column; align-items: flex-start; padding: 0 14px 12px; gap: 0; }
-    .reply { padding: 0; border: 0; }
-    .availability:is(:hover, :focus-visible) .reply { background: none; color: var(--stamp); }
-  }
+  .opening:hover { text-decoration-thickness: 2px; }
+  .opening:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .keep { white-space: nowrap; } /* a link and the comma after it */
+  .hello + p { margin-top: 16px; }
+  .intro > p:not(.hello) { margin-block: 12px; }
+  .intro > .aside { color: var(--muted); }
   /* Intro links lean in slightly on hover, like a word under a magnifying glass. */
-  .intro p > a {
+  .intro p a {
     display: inline-block; text-decoration-color: var(--muted);
     transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.2, 1), color 0.2s;
   }
-  .intro p > a:hover, .intro p > a:focus-visible { transform: scale(1.07); color: var(--accent); }
-  @media (prefers-reduced-motion: reduce) { .intro p > a { transition: color 0.2s; } .intro p > a:hover, .intro p > a:focus-visible { transform: none; } }
+  .intro p a:hover, .intro p a:focus-visible { transform: scale(1.07); color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .intro p a { transition: color 0.2s; } .intro p a:hover, .intro p a:focus-visible { transform: none; } }
   /* The last intro paragraph: quieter text, and each link already marked with the red pen (the line other
      links only draw on hover), like an editor's marks on a case file, so the ways onward stand out. */
   .intro p.outro { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 0.9em; }
@@ -844,14 +823,6 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   .spine .a { position: absolute; z-index: 1; bottom: 7px; font: 9px var(--mono); opacity: 0.8; }
   .cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
-  /* Each tagline phrase gets one of these looks at random (see the script). Look 0 is the first one. */
-  .doing { font: 0.85em var(--mono); color: var(--accent); --ink-1: #1e4f7a; --ink-2: #3d6b2e; --ink-3: #8a6414; --ink-4: #6d2f6d; --ink-5: #1f6b68; }
-  :root[data-theme='dark'] .doing { --ink-1: #7fb0dc; --ink-2: #8fc47a; --ink-3: #d9b25a; --ink-4: #c98bc9; --ink-5: #6cc2bd; }
-  .doing[data-look='1'] { font: 0.9em var(--deco); color: var(--ink-1); }
-  .doing[data-look='2'] { font: italic 1em var(--serif); color: var(--ink-2); }
-  .doing[data-look='3'] { font: 0.9em 'Special Elite', var(--mono); color: var(--ink-3); }
-  .doing[data-look='4'] { font: 500 1.2em/1 Caveat, cursive; color: var(--ink-4); }
-  .doing[data-look='5'] { font: 500 0.75em var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-5); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px 16px; }

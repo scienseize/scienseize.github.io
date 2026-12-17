@@ -1,34 +1,19 @@
 // All the site content that is not a blog post lives here.
 // Projects live in src/content/projects/*.md. Photos for the home page go in public/.
 
-const internship = { year: 2027, earliestMonth: 'January' };
+const internshipYear = 2027;
 
 export const site = {
-  internship,
+  internshipYear,
   name: 'Bill C. Alcantara',
   // Used in the home heading, page descriptions, link previews and structured data.
   role: 'AI engineer',
-  description: `Bill C. Alcantara, AI engineer and computer science student in Manila. Open to internships starting as early as ${internship.earliestMonth} ${internship.year}.`,
+  description: `Bill C. Alcantara, AI engineer and computer science student in Manila. Open to ${internshipYear} internships.`,
   // The line under the name in the footer.
   tagline: 'AI engineer in Manila. I build AI applications end to end, then take them apart.',
   // The 1200 × 630 card shown when a link to the site is shared. Link previews (LinkedIn, Slack, X)
   // cache it by URL, so when the card changes, give the file a new name (og-v3.jpg, ...).
   image: '/og-v2.jpg',
-  // The home page tagline: "currently <one of these>." It picks a new one every few seconds.
-  doing: [
-    'optimizing models',
-    'shipping APIs',
-    'training classifiers',
-    'profiling GPUs',
-    'writing evals',
-    'cleaning datasets',
-    'debugging pipelines',
-    'reading papers',
-    'tuning prompts',
-    'fixing flaky tests',
-    'refactoring code',
-    'building agents',
-  ],
   // The home page heading: "<pre>Bill<post>" in another language every few seconds. The first is shown on load.
   // East and Southeast Asian languages, plus Spanish, French and Russian. Each is short and casual, so it
   // fits on one line on a 320 px phone; keep new ones as short.
@@ -66,29 +51,30 @@ export const about = {
   facts: [
     { label: 'Current', value: 'Senior Data Science Student, Engineer' },
     { label: 'Based', value: 'Manila, PH (UTC+8)' },
-    { label: 'Internships', value: `Available as early as ${internship.earliestMonth}\u00a0${internship.year}` },
+    { label: 'Internships', value: `Open for ${internshipYear}` },
   ],
 };
 
+// logo: a small mark (in public/logos/) shown on a white tile before the organization's name.
 // note: optional subtext under the organization name.
 // paper: the title of the paper an award was for, shown in quotes under the organization.
 // project (a project slug) and photos (paths from `photos` below) fill the case file that opens from a Recognition entry.
 // peek: a photo that shows when the organization's name is hovered or clicked (ratio as 'width / height', default 3 / 2).
-type Entry = { org: string; note?: string; paper?: string; href?: string; project?: string; photos?: string[]; peek?: { src: string; caption: string; ratio?: string }; roles: { title: string; years: string }[] };
+type Entry = { org: string; logo?: string; note?: string; paper?: string; href?: string; project?: string; photos?: string[]; peek?: { src: string; caption: string; ratio?: string }; roles: { title: string; years: string }[] };
 
 export const timeline: { heading: string; entries: Entry[] }[] = [
   {
     heading: 'Experience',
     entries: [
-      { org: 'Nestlé Philippines', peek: { src: '/about/nestle.webp', caption: 'Nestlé Philippines · December 2025', ratio: '787 / 1400' }, roles: [{ title: 'Sales Analytics and Process Optimization Intern', years: 'Sep—Dec 2025' }] },
-      { org: 'Eskwelabs', roles: [{ title: 'Data Analytics Fellow', years: 'Jan—Apr 2023' }] },
+      { org: 'Nestlé Philippines', logo: '/logos/nestle.svg', peek: { src: '/about/nestle.webp', caption: 'Nestlé Philippines · December 2025', ratio: '787 / 1400' }, roles: [{ title: 'Sales Analytics and Process Optimization Intern', years: 'Sep—Dec 2025' }] },
+      { org: 'Eskwelabs', logo: '/logos/eskwelabs.webp', roles: [{ title: 'Data Analytics Fellow', years: 'Jan—Apr 2023' }] },
     ],
   },
   {
     heading: 'Leadership',
     entries: [
-      { org: 'iSO', note: 'iACADEMY Sports Organization', peek: { src: '/about/iso.webp', caption: 'A Hexagames night we organized · iACADEMY, November 12, 2026', ratio: '4 / 3' }, roles: [{ title: 'Sports Manager', years: 'Sep 2026—now' }] },
-      { org: 'iMPACT', note: 'Humanitarian and community development organization of iACADEMY',
+      { org: 'iSO', logo: '/logos/iso.webp', note: 'iACADEMY Sports Organization', peek: { src: '/about/iso.webp', caption: 'A Hexagames night we organized · iACADEMY, November 12, 2026', ratio: '4 / 3' }, roles: [{ title: 'Sports Manager', years: 'Sep 2026—now' }] },
+      { org: 'iMPACT', logo: '/logos/impact.webp', note: 'Humanitarian and community development organization of iACADEMY',
         peek: { src: '/about/impact.webp', caption: 'Beyond the Fare: relief packages for jeepney drivers hit by diesel price hikes · October 2026 · Photo by Jayden Ong, The ArcHives', ratio: '16 / 9' }, roles: [{ title: 'Vice President, Internal', years: 'Sep 2026—now' }] },
     ],
   },
@@ -146,12 +132,12 @@ export const timeline: { heading: string; entries: Entry[] }[] = [
   {
     heading: 'Education',
     entries: [
-      { org: 'iACADEMY', roles: [{ title: 'BS Computer Science, specialization in Data Science', years: 'Expected 2027' }] },
+      { org: 'iACADEMY', logo: '/logos/iacademy.png', roles: [{ title: 'BS Computer Science, specialization in Data Science', years: 'Expected 2027' }] },
     ],
   },
 ];
 
-// The shelf on the home page. cover is in public/library/; color and
+// The library on the Shelf page. cover is in public/library/; color and
 // ink are the spine and its text. year is the first publication; older books show more wear.
 export const library: { title: string; year: number; author: string; kind: 'book' | 'manga' | 'manhwa'; cover: string; color: string; ink: string }[] = [
   { title: 'Sun and Steel', year: 1968, author: 'Yukio Mishima', kind: 'book', cover: '/library/sun-and-steel.webp', color: '#C8322A', ink: '#fff' },

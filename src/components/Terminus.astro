@@ -258,12 +258,11 @@ import { site } from '../site';
   // print 30 times a second was too slow on some devices.
   const place = () => { TF = V1 - 24 * k; };
 
-  // Defer the heavy halftone build until the footer approaches the viewport and any page intro has finished,
-  // so it never blocks the main thread during initial load or the home opening sequence.
+  // Defer the heavy halftone build until the footer approaches the viewport, so it never blocks the main
+  // thread during initial load.
   let built = false, near = false, dirty = true;
-  const blocked = () => document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset);
   const paint = () => {
-    if (!near || blocked()) { dirty = true; return; }
+    if (!near) { dirty = true; return; }
     resize(); place(); build(); draw();
     built = true; dirty = false;
   };
@@ -274,7 +273,6 @@ import { site } from '../site';
   }, { rootMargin: '500px 0px' }).observe(canvas);
   new ResizeObserver(() => { dirty = true; if (near) paint(); }).observe(canvas);
   new MutationObserver(() => { if (built) { build(); draw(); } else dirty = true; }).observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  window.addEventListener('bca:intro-done', () => { if (near && dirty) paint(); }, { once: true });
   // A still train only needs a new frame when the minute changes, for the clock.
   setInterval(() => {
     if (!built) return;

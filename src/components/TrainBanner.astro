@@ -118,13 +118,6 @@ import { site } from '../site';
     () => { mist = clouds(); wheel = driver(); },
   ];
   let prepared = 0, preparing = false;
-  // Take unused time during startup when available. The ticket's prepare
-  // event takes over on busy devices and browsers without idle callbacks.
-  const warm = (idle: IdleDeadline) => {
-    if (preparing || !holding() || prepared === plates.length) return;
-    if (idle.timeRemaining() > 5) plates[prepared++]();
-    if (prepared < plates.length) requestIdleCallback(warm);
-  };
 
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = canvas;
@@ -356,8 +349,7 @@ import { site } from '../site';
     ctx.fill();
   };
 
-  const holding = () => document.documentElement.classList.contains('stamping') && !('introDone' in document.documentElement.dataset);
-  let seeded = false, visible = true, last = 0, next = 0, raf = 0;
+  let seeded = false, visible = canvas.clientWidth > 0, last = 0, next = 0, raf = 0;
   const seed = () => {
     if (seeded) return;
     // Place the first trail directly, without advancing several seconds of physics.
@@ -370,15 +362,14 @@ import { site } from '../site';
     draw();
     canvas.dataset.ready = '';
   };
-  // Keep Skip responsive even when the ticket has not started preparing the
-  // artwork yet. Yield between expensive plates, including the first draw.
+  // Yield between expensive plates so the page stays responsive while the artwork is made.
   const prepare = () => {
     if (seeded) return;
     preparing = true;
     const deadline = performance.now() + 5;
     while (prepared < plates.length) {
       plates[prepared++]();
-      if (performance.now() >= deadline || holding()) {
+      if (performance.now() >= deadline) {
         requestAnimationFrame(prepare);
         return;
       }
@@ -390,7 +381,7 @@ import { site } from '../site';
 
   const loop = (now: number) => {
     raf = 0;
-    if (!seeded || calm || !visible || document.hidden || holding()) return;
+    if (!seeded || calm || !visible || document.hidden) return;
     // Keep fractional time on high refresh rate displays so frames stay evenly spaced.
     const dt = now - last;
     if (now >= next - 0.5) {
@@ -402,7 +393,7 @@ import { site } from '../site';
     raf = requestAnimationFrame(loop);
   };
   const start = () => {
-    if (!visible || document.hidden || holding()) return;
+    if (!visible || document.hidden) return;
     if (!seeded) {
       if (!preparing) prepare();
       return;
@@ -417,11 +408,7 @@ import { site } from '../site';
   new ResizeObserver(resize).observe(canvas);
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; start(); }).observe(canvas);
   document.addEventListener('visibilitychange', start);
-  if (holding()) {
-    if ('requestIdleCallback' in window) requestIdleCallback(warm);
-    window.addEventListener('bca:intro-prepare', prepare, { once: true });
-    window.addEventListener('bca:intro-done', start, { once: true });
-  } else start();
+  start();
 
   const clock = document.querySelector<HTMLTimeElement>('.hero-time')!;
   const hhmm = new Intl.DateTimeFormat('en-GB', { timeZone: hero.dataset.tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -473,10 +460,8 @@ import { site } from '../site';
     box-shadow: 0 0 0 1px #f2ebd78c, inset 0 0 0 1px #f2ebd78c; pointer-events: none;
   }
   .hero:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  /* Very early Skip can arrive before the ticket has loaded. Start the
-     entrance from its first frame once there is a print to show. */
+  /* Hidden until there is a print to show. */
   .train:has(canvas:not([data-ready])) { visibility: hidden; }
-  :global(html.stamping.opened) .train:has(canvas:not([data-ready])) { animation-play-state: paused; }
   canvas { display: block; width: 100%; height: 100%; }
   /* The caption: the train's name on the left, the hint on the right, like a print's caption. */
   .hero-caption {
