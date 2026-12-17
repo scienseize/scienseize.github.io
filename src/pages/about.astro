@@ -513,17 +513,6 @@ let fileCount = 0;
     }
     .prose :global(.reading > :is(a, [data-names]):hover) { animation: none; }
     @keyframes read-in { from { opacity: 0.34; } to { opacity: 1; } }
-
-    @supports (backdrop-filter: blur(1px)) and (mask-image: linear-gradient(transparent, black)) {
-      /* Soften just the last few lines, leaving room for the handwritten notes. */
-      .prose { clip-path: inset(-3em -6px -6px); background: var(--bg) var(--grain); }
-      .prose:not(:focus-within)::after {
-        content: ''; position: fixed; inset: auto 0 0; margin-inline: auto;
-        max-width: 640px; height: 16dvh; pointer-events: none;
-        backdrop-filter: blur(1px);
-        mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.25) 40%, black);
-      }
-    }
   }
   /* Links on this page (the photo peeks too) and the word with the friends' names already carry the
      red-pen line, as the links at the end of the home page's intro do. Hover turns the words red. */

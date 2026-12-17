@@ -1,6 +1,7 @@
 ---
 import '../styles/fonts.css';
 import Contact from '../components/Contact.astro';
+import InkBackdrop from '../components/InkBackdrop.astro';
 import Terminus from '../components/Terminus.astro';
 import { site } from '../site';
 // published: set for a writing post, so link previews treat it as an article.
@@ -98,6 +99,7 @@ const external = (href: string) => !href.startsWith('mailto:');
       </nav>
     </header>
 
+    <InkBackdrop />
     <Contact contacts={contacts} />
     <main><slot /></main>
 
@@ -175,7 +177,7 @@ const external = (href: string) => !href.startsWith('mailto:');
           const bar = top.getBoundingClientRect();
           const folded = controls.getBoundingClientRect();
           top.style.setProperty('--open-shift', `${(width - folded.width) / 2}px`);
-          pill.style.setProperty('--bar-x', bar.width / width);
+          pill.style.setProperty('--bar-x', Math.min(bar.width, 640) / width);
           pill.style.setProperty('--bar-y', bar.height / height);
           pill.style.setProperty('--fold-x', folded.width / width);
           pill.style.setProperty('--fold-y', folded.height / height);
@@ -245,7 +247,6 @@ const external = (href: string) => !href.startsWith('mailto:');
 <style is:global>
   :root {
     --bg: #f7f5ef;
-    --margin-dot: rgb(87 70 45 / 0.12);
     --ink: #17160f;
     --muted: #6b675c;
     --line: #e2ded2;
@@ -267,7 +268,6 @@ const external = (href: string) => !href.startsWith('mailto:');
   }
   :root[data-theme='dark'] {
     --bg: #15140f;
-    --margin-dot: rgb(219 187 127 / 0.14);
     --ink: #ece8dc;
     --muted: #9c978a;
     --line: #2d2b23;
@@ -301,21 +301,13 @@ const external = (href: string) => !href.startsWith('mailto:');
     font: 17px/1.6 var(--sans);
   }
   @media screen and (forced-colors: none) {
-    body, footer, .terminus {
+    body {
       --grain: url('/paper-grain.png');
+      position: relative; /* the background's blank sheet (InkBackdrop) covers the whole page */
       background: var(--bg) var(--grain);
     }
-  }
-  /* Fade the dots out before the contact rail and the 640px reading column. */
-  @media screen and (min-width: 800px) and (forced-colors: none) {
-    body {
-      background-image: var(--grain),
-        linear-gradient(to right, transparent calc(50% - 540px), var(--bg) calc(50% - 360px),
-          var(--bg) calc(50% + 360px), transparent calc(50% + 540px)),
-        radial-gradient(circle, var(--margin-dot) 0.85px, transparent 1.2px);
-      background-size: auto, 100% 20px, 20px 20px;
-      background-position: left top, center top, center top;
-    }
+    /* The engraving behind the page fades out into the footer print's sky. */
+    .terminus { background: var(--grain), linear-gradient(transparent, var(--bg) 40%); }
   }
   a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 3px; }
   a:hover { text-decoration-color: var(--accent); }
@@ -371,7 +363,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.2; }
 
   main { max-width: 640px; margin: 0 auto; padding: 40px 16px 0; }
-  /* The header and footer span the whole window; their side gutter grows from 16 px on phones to 48 px. */
+  /* The footer spans the whole window; its side gutter grows from 16 px on phones to 48 px. */
   :root { --gutter: clamp(16px, 4vw, 48px); }
 
   /* Keep both sets of links laid out. Scale the background independently so the
@@ -381,6 +373,9 @@ const external = (href: string) => !href.startsWith('mailto:');
     --control-color: color 180ms ease;
     --lift: calc(env(safe-area-inset-top, 0px) + 14px);
     --fold: 128px;
+    /* The bar is as wide as the reading column (main's 640px), and its contents line up with the text. */
+    --edge: max(0px, 50cqw - 320px);
+    --gutter: calc(var(--edge) + 16px);
     --left: calc(50cqw - var(--fold) / 2);
     --travel: calc(var(--left) - var(--gutter));
     position: fixed; z-index: 45; inset: 0 0 auto; height: 38px; container-type: inline-size;
@@ -390,7 +385,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   .top :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .top.flat { pointer-events: auto; }
   .pill, .bar-links, .controls > * { will-change: transform; }
-  .top.flat:not(.ready) { background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+  .top.flat:not(.ready) { background: var(--bg); box-shadow: 0 1px 0 var(--line); clip-path: inset(0 var(--edge) -1px); }
   .bar-links {
     position: absolute; right: calc(var(--gutter) + 51px); top: 0; height: 100%;
     display: flex; align-items: center; gap: 16px; color: var(--muted);
@@ -427,7 +422,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     transition: transform var(--move), opacity 180ms ease, border-radius var(--move);
   }
   .top.flat .pill::before, .top.flat .pill::after {
-    transform: translate(calc(-1 * var(--left)), calc(-1 * var(--lift))) scale(var(--bar-x), var(--bar-y));
+    transform: translate(calc(var(--edge) - var(--left)), calc(-1 * var(--lift))) scale(var(--bar-x), var(--bar-y));
   }
   .top.flat .pill::before { opacity: 1; }
   .top.flat .pill::after { opacity: 0; }
