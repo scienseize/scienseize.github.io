@@ -1,11 +1,8 @@
 ---
 // The page background: a stippled engraving, after matthewhamilton.dev. The strokes near the pointer are inked in,
 // 8px block by block, with the flowers in colour, and fade back in four steps. ../inkPrint.ts prints it once per window size and theme.
-// The engraving stays still while the page scrolls. Over it, and scrolling with the page, lies a sheet of blank paper cut
-// to the lines of text, so no stroke runs behind a word.
 ---
 <div class="ink" aria-hidden="true"><canvas></canvas><canvas></canvas></div>
-<div class="blank" aria-hidden="true"></div>
 
 <script>
   import type { Job, Print } from '../inkPrint';
@@ -91,47 +88,10 @@
   addEventListener('pointerdown', (e) => { last = null; stir(e); }, { passive: true });
   addEventListener('pointermove', stir, { passive: true });
   calm.addEventListener('change', clear);
-
-  // Cut the blank sheet to every line of text, and to the small drawings set among the words.
-  const blank = document.querySelector<HTMLElement>('.blank')!;
-  const areas = document.querySelectorAll('body > main, body > footer');
-  const PAD = 5;
-  const SKIP = 'dialog, .casefile'; // opaque, and the case file's shelf holds books scrolled out of sight
-  const cut = () => {
-    queued = 0;
-    const range = document.createRange(), page = blank.getBoundingClientRect();
-    let path = '';
-    const add = (r: DOMRect) => {
-      if (r.width < 2 || r.height < 2) return; // screen-reader text
-      const w = r.width + 2 * PAD, h = r.height + 2 * PAD;
-      path += `M${Math.round(r.left - page.left - PAD)} ${Math.round(r.top - page.top - PAD)}h${Math.round(w)}v${Math.round(h)}h${-Math.round(w)}z`;
-    };
-    for (const area of areas) {
-      const walker = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
-      for (let t; (t = walker.nextNode());) {
-        if (!t.nodeValue!.trim() || t.parentElement!.closest(SKIP)) continue;
-        range.selectNodeContents(t);
-        for (const r of range.getClientRects()) add(r);
-      }
-      for (const el of area.querySelectorAll('svg, [role="img"]')) {
-        const r = el.getBoundingClientRect();
-        if (r.height < 80 && !el.closest(SKIP)) add(r);
-      }
-    }
-    blank.style.clipPath = `path('${path}')`;
-  };
-  let queued = 0;
-  const recut = () => { queued ||= requestAnimationFrame(cut); };
-  const sizes = new ResizeObserver(recut), words = new MutationObserver(recut);
-  for (const area of areas) {
-    sizes.observe(area);
-    words.observe(area, { subtree: true, childList: true, characterData: true });
-  }
-  document.fonts.addEventListener('loadingdone', recut);
 </script>
 
 <style>
-  .ink, .blank { display: none; }
+  .ink { display: none; }
   @media screen and (forced-colors: none) {
     /* lvh: a phone's address bar sliding away must not resize, and so redraw, the print. */
     .ink {
@@ -139,11 +99,6 @@
       opacity: 0; transition: opacity 0.5s;
     }
     .ink.on { opacity: 1; }
-    /* The same paper, from the same corner, as the body's, so the cuts do not show. */
-    .blank {
-      display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-      background: var(--bg) var(--grain); clip-path: inset(100%);
-    }
   }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 </style>
