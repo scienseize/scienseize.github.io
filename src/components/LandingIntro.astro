@@ -1,0 +1,50 @@
+<div id="landing-intro" hidden aria-hidden="true">
+  <div class="wordmark">BCA</div>
+</div>
+
+<script is:inline>
+  // Start on first paint. Internal links, history restores and reduced motion go straight to Home.
+  {
+    const navigation = performance.getEntriesByType('navigation')[0]?.type;
+    const internal = document.referrer.startsWith(location.origin + '/');
+    const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+    if (!location.hash && navigation !== 'back_forward' && (!internal || navigation === 'reload') && motion.matches) {
+      const intro = document.getElementById('landing-intro');
+      intro.dataset.start = String(performance.now());
+      intro.hidden = false;
+      const events = new AbortController();
+      const dismiss = () => {
+        events.abort();
+        clearTimeout(fallback);
+        intro.remove();
+      };
+      for (const event of ['keydown', 'pointerdown', 'wheel', 'pagehide']) {
+        addEventListener(event, dismiss, { signal: events.signal, passive: true });
+      }
+      motion.addEventListener('change', dismiss, { signal: events.signal });
+      // Keep the page accessible even if the animation bundle never loads.
+      const fallback = setTimeout(dismiss, 1500);
+      intro.addEventListener('complete', dismiss, { signal: events.signal });
+    }
+  }
+</script>
+
+<script>
+  import { gsap } from 'gsap';
+
+  const intro = document.querySelector<HTMLElement>('#landing-intro:not([hidden])');
+  if (intro) {
+    const timeline = gsap.timeline({ onComplete: () => intro.dispatchEvent(new Event('complete')) });
+    timeline.to(intro, { opacity: 0, duration: .4, ease: 'power2.inOut' }, .95);
+    // Include time spent loading GSAP in the opening hold.
+    timeline.time((performance.now() - Number(intro.dataset.start)) / 1000, false);
+  }
+</script>
+
+<style>
+  #landing-intro:not([hidden]) {
+    position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden;
+    background: var(--bg) var(--grain, none);
+  }
+  .wordmark { font: min(26vw, 25vh, 176px)/1 var(--deco); }
+</style>

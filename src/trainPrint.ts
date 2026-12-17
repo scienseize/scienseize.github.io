@@ -170,7 +170,7 @@ export function lineside(lit: boolean) {
 
 // Stamp local shapes into the nearest cells once. The paper underprint keeps the
 // telegraph wires and hillside from showing through the engine and its windows.
-export function rollingStock(lit: boolean, coaches = 3, ink = INK, paper = PAPER) {
+export function rollingStock(lit: boolean) {
   const bodies: { x: number; mid: number; image: HTMLCanvasElement }[] = [];
   const wheels: { x: number; r: number }[] = [];
   const pitch = 4, row = pitch * 0.866;
@@ -180,13 +180,13 @@ export function rollingStock(lit: boolean, coaches = 3, ink = INK, paper = PAPER
     left = start - 4;
     const width = end - left + 4;
     pen = sheet(width, 96);
-    pen.fillStyle = paper;
+    pen.fillStyle = PAPER;
     cols = Math.ceil(width / pitch);
     cells = new Float32Array(cols * Math.ceil(96 / row));
     bodies.push({ x: left, mid: (start + end) / 2, image: pen.canvas });
   }
   function print() {
-    pen.fillStyle = ink;
+    pen.fillStyle = INK;
     pen.beginPath();
     for (let i = 0; i < cells.length; i++) {
       if (!cells[i]) continue;
@@ -215,7 +215,7 @@ export function rollingStock(lit: boolean, coaches = 3, ink = INK, paper = PAPER
   // end, two four-wheel bogies, and bellows (the covered gangway) to the next car. The middle one is the
   // dining car, with wider windows.
   const L = 132, GAP = 8;
-  for (let i = 0; i < coaches; i++) {
+  for (let i = 0; i < 3; i++) {
     const x = -254 - (i + 1) * L - i * GAP, x1 = x + L;
     car(x, x1 + GAP);
     rect(x1, x1 + GAP, -60, -22, 0.7); // bellows to the car in front
@@ -258,14 +258,14 @@ export function rollingStock(lit: boolean, coaches = 3, ink = INK, paper = PAPER
   circ(-122, -15, 15, 0.97, true); circ(-89, -15, 15, 0.97, true); circ(-56, -15, 15, 0.97, true); // driving wheels
   circ(-27, -7, 7, 0.97, true); circ(-9, -7, 7, 0.97, true); circ(-158, -9, 9, 0.97, true);
   print();
-  return { bodies, wheels, ink };
+  return { bodies, wheels };
 }
 
-export function driver(ink = INK, paper = PAPER) {
+export function driver() {
   const c = sheet(32, 32);
-  c.fillStyle = paper;
+  c.fillStyle = PAPER;
   c.beginPath(); dot(c, 16, 16, 15); c.fill();
-  c.fillStyle = ink;
+  c.fillStyle = INK;
   c.beginPath();
   for (let i = 0; i < 24; i++) {
     const a = Math.PI * i / 12;
@@ -275,52 +275,4 @@ export function driver(ink = INK, paper = PAPER) {
   dot(c, 16, 16, 3.8);
   c.fill();
   return c.canvas;
-}
-
-export function drawTrain(ctx: Pen, stock: ReturnType<typeof rollingStock>, wheel: HTMLCanvasElement, tx: number, distance: number, bob?: number[]) {
-  for (let k = 0; k < stock.bodies.length; k++) {
-    const { x, image } = stock.bodies[k];
-    if (tx + x + image.width / 2 > 0) ctx.drawImage(image, tx + x, RAIL - 96 - (bob?.[k] ?? 0), image.width / 2, 96);
-  }
-  for (const { x, r } of stock.wheels) {
-    if (tx + x < -r) continue;
-    ctx.save();
-    ctx.translate(tx + x, RAIL - r);
-    ctx.rotate(distance / r);
-    ctx.drawImage(wheel, -r, -r, 2 * r, 2 * r);
-    ctx.restore();
-  }
-  // The coupling rod follows the crank pins on the three driving wheels.
-  const crankX = tx + 7 * Math.cos(distance / 15), crankY = RAIL - 15 + 7 * Math.sin(distance / 15);
-  ctx.fillStyle = stock.ink;
-  ctx.fillRect(crankX - 122, crankY - 1.5, 66, 3);
-}
-
-// A small Philippine flag on a staff on the cab roof, for where I am. It is the one spot of color on the
-// print, drawn sharp over the dots, and it streams back in the wind with a ripple that grows toward the
-// free end. The flag is 1:2, with an equilateral white triangle at the staff holding a gold sun and three
-// gold stars. It rides with the engine as it rocks.
-export function drawFlag(ctx: Pen, tx: number, t: number, b = 0, ink = INK) {
-  const X0 = -130, LEN = 24, HT = 12, TOP = -111;
-  const P = (u: number, v: number) => [
-    tx + (X0 - LEN * u),
-    RAIL + (TOP + HT * v + Math.sin(t * 10 - u * 6) * 1.4 * u) - b,
-  ];
-  const shape = (pts: number[][], color: string) => {
-    ctx.fillStyle = color; ctx.beginPath();
-    pts.forEach(([u, v], i) => { const [x, y] = P(u, v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-    ctx.fill();
-  };
-  const band = (v0: number, v1: number) => [...Array(9).keys()].map((i) => [i / 8, v0]).concat([...Array(9).keys()].map((i) => [(8 - i) / 8, v1]));
-  const starDot = (u: number, v: number, r: number) => { const [x, y] = P(u, v); dot(ctx, x, y, r); };
-  ctx.strokeStyle = ink; ctx.lineWidth = 1.6; ctx.beginPath(); // the staff
-  ctx.moveTo(tx + X0, RAIL - 88 - b); ctx.lineTo(tx + X0, RAIL + (TOP - 1) - b); ctx.stroke();
-  shape(band(0, 0.5), '#0038a8'); // blue above
-  shape(band(0.5, 1), '#ce1126'); // red below
-  const tip = (0.866 * HT) / LEN;
-  shape([[0, 0], [tip, 0.5], [0, 1]], '#fbf8ee'); // the white triangle
-  ctx.fillStyle = '#fcd116'; ctx.beginPath();
-  starDot(tip / 3, 0.5, 1.6); // the sun
-  starDot(0.035, 0.12, 0.7); starDot(0.035, 0.88, 0.7); starDot(tip - 0.05, 0.5, 0.7); // the stars
-  ctx.fill();
 }
