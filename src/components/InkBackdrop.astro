@@ -14,7 +14,9 @@
   const BLOCK = 8, REACH = 52, LIFE = 3300, STEPS = 4;
   type Cell = { x: number; y: number; until: number; level: number };
   const lit = new Map<string, Cell>();
-  let strokes: ImageBitmap | undefined, ratio = 1, raf = 0;
+  // A canvas, not the worker's ImageBitmap: WebKit stalls the whole page when it copies many blocks from a bitmap.
+  const strokes = document.createElement('canvas');
+  let ratio = 1, raf = 0;
   let last: { x: number; y: number; t: number } | null = null;
 
   const clear = () => {
@@ -28,8 +30,10 @@
   const worker = new Worker(new URL('../inkPrint.ts', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }: MessageEvent<Print>) => {
     clear();
-    strokes?.close();
-    strokes = data.strokes;
+    strokes.width = data.strokes.width;
+    strokes.height = data.strokes.height;
+    strokes.getContext('2d')!.drawImage(data.strokes, 0, 0);
+    data.strokes.close();
     paper.width = trail.width = data.print.width;
     paper.height = trail.height = data.print.height;
     ratio = paper.width / box.clientWidth;
@@ -58,7 +62,7 @@
       const x = cell.x * size, y = cell.y * size;
       glow.clearRect(x, y, size, size);
       glow.globalAlpha = 0.75 * level / STEPS;
-      if (level) glow.drawImage(strokes!, x, y, size, size, x, y, size, size);
+      if (level) glow.drawImage(strokes, x, y, size, size, x, y, size, size);
       else lit.delete(id);
       cell.level = level;
     }
@@ -76,7 +80,7 @@
     }
   };
   const stir = ({ clientX: x, clientY: y }: PointerEvent) => {
-    if (!strokes || calm.matches || !box.clientWidth || document.querySelector('dialog[open]')) { last = null; return; }
+    if (!box.matches('.on') || calm.matches || !box.clientWidth || document.querySelector('dialog[open]')) { last = null; return; }
     const now = performance.now();
     // Fill in the path between two events of a fast sweep.
     const from = last && now - last.t < 130 ? last : { x, y };
