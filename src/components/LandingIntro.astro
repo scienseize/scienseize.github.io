@@ -4,10 +4,7 @@
     <div class="wordmark">B<span class="dot">.</span><span class="tail">C<span class="dot">.</span>A<span class="dot">.</span></span></div>
     <div class="selection">
       <div class="box"><i></i><i></i><i></i><i></i></div>
-      <svg class="cursor" viewBox="0 0 16 21" shape-rendering="crispEdges">
-        <path fill="#161616" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H9v2h1v2h1v2H9v1H7v-2H6v-2H5v-2H4v-1h-1v1H2v1H1v1H0Z"/>
-        <path fill="#fff" d="M1 2h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H8v3h1v2h1v1H8v-1H7v-2H6v-2H5v-2H4v1H3v1H2v1H1Z"/>
-      </svg>
+      <img class="cursor" src="/cursor-magnifier.svg" alt="" width="32" height="32" draggable="false" />
     </div>
   </div>
 </div>
@@ -52,7 +49,8 @@
     const timeline = gsap.timeline({ onComplete: () => intro.dispatchEvent(new Event('complete')) });
     intro.addEventListener('complete', () => timeline.kill(), { once: true });
 
-    // The pointer rides the bottom right corner throughout the selection and drag.
+    // Anchor the lens centre (12, 12 in the 32px artwork) to the selection corner.
+    gsap.set(cursor, { xPercent: -37.5, yPercent: -37.5, transformOrigin: '37.5% 37.5%' });
     timeline
       .fromTo(cursor, { x: '-8vw', y: '14vh', opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: .27, ease: 'power2.out' }, .06)
       .to(cursor, { scale: .82, duration: .07, yoyo: true, repeat: 1 }, .28)
@@ -64,7 +62,7 @@
         scale, duration: .54, ease: 'power3.inOut',
       }, .81)
       .to(intro.querySelector('.paper'), { opacity: 0, duration: .45, ease: 'power2.inOut' }, .88)
-      // Counter the shrinking selection so the pixel pointer stays legible at the drop.
+      // Counter the shrinking selection so the magnifier stays legible at the drop.
       .to(cursor, { scale: .55 / scale, duration: .25, ease: 'power2.inOut' }, 1.02)
       .fromTo(intro.querySelectorAll('.dot'), { scale: .1 }, { width: 'auto', opacity: 1, scale: 1, duration: .22 }, 1.04)
       .to(box, { opacity: 0, duration: .13 }, 1.19)
@@ -101,7 +99,7 @@
   .box i:nth-child(3) { right: -6px; bottom: -6px; }
   .box i:nth-child(4) { left: -6px; bottom: -6px; }
   .cursor {
-    position: absolute; left: 100%; top: 100%; width: clamp(32px, 3.8vw, 48px);
-    opacity: 0; transform-origin: top left; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / .2));
+    position: absolute; left: 100%; top: 100%; width: clamp(40px, 4.5vw, 60px); height: auto; max-width: none;
+    opacity: 0; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / .2));
   }
 </style>
