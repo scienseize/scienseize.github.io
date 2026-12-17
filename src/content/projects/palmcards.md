@@ -5,6 +5,9 @@ kind: AI · computer vision
 year: '2026'
 blurb: A gesture-controlled rehearsal mirror for words you have to say out loud.
 images: [/projects/palmcards.webp]
+demo:
+  src: /projects/palmcards.mp4
+  caption: Gesture replay — open your palm, turn to preview a word, then pinch and lift to save it.
 tools: [Python, MediaPipe, Ollama, Claude API]
 role: Creator
 href: https://github.com/scienseize/Palmcards

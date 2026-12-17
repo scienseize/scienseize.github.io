@@ -5,6 +5,9 @@ kind: Civic tech · hackathon winner
 year: '2026'
 blurb: Walking navigation and crowd reporting for Makati.
 images: [/projects/lakad-tickets.webp, /projects/lakad-insights.webp]
+demo:
+  src: /projects/lakad.mp4
+  caption: Animated walkthrough — find a report on the map and compare unresolved issues in Makati.
 tools: [Flutter, FastAPI, React, TypeScript, Mapbox, SQLite]
 status: Winner, 5th Poland–Philippines IT Business Summit Hackathon
 href: https://github.com/garcieee/LKD

@@ -6,6 +6,9 @@ year: '2026'
 blurb: An early-warning dashboard for Philippine hospital wards.
 images: [/projects/biosentry.webp, /projects/biosentry-ward-sim.webp, /projects/biosentry-patch.webp]
 cover: /projects/biosentry-patch.webp
+demo:
+  src: /projects/biosentry.mp4
+  caption: Ward simulator — open Floor 4 and inspect the highest-ranked simulated patient’s vital signs.
 tools: [FastAPI, React, TypeScript]
 role: Developer, with the Kitchen team
 status: Third Prize, Innovation Track, Huawei ICT Competition 2026–2027

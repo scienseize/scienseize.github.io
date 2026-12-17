@@ -31,6 +31,7 @@ const projects = defineCollection({
     // Paths in public/, e.g. /projects/palmcards.webp. The card shows the first one; the sheet shows all.
     images: z.array(z.string()).default([]),
     cover: z.string().optional(), // card image when it should not be the first of `images`
+    demo: z.object({ src: z.string(), caption: z.string() }).optional(),
     abstract: z.string().optional(), // shown as a paper page instead of a screenshot
   }),
 });
