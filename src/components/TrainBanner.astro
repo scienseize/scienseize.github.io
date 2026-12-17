@@ -32,7 +32,7 @@ import { site } from '../site';
 
 <script>
   import { noise } from '../noise';
-  import { INK, PAPER, HEIGHT, RAIL as rail, clouds, countryside, dot, driver, hills, lineside, rollingStock, sky, type Phase } from '../trainPrint';
+  import { INK, PAPER, HEIGHT, RAIL as rail, clouds, countryside, dot, drawFlag, drawTrain, driver, hills, lineside, rollingStock, sky, type Phase } from '../trainPrint';
   const hero = document.querySelector<HTMLButtonElement>('.hero')!;
   const canvas = hero.querySelector('canvas')!;
   const ctx = canvas.getContext('2d', { alpha: false })!;
@@ -289,22 +289,7 @@ import { site } from '../site';
       ctx.beginPath();
       ctx.moveTo(x, y - 3); ctx.lineTo(x + 200, y - 13); ctx.lineTo(x + 200, rail); ctx.lineTo(x, y + 3); ctx.fill();
     }
-    for (let k = 0; k < stock.bodies.length; k++) {
-      const { x, image } = stock.bodies[k];
-      if (tx + x + image.width / 2 > 0) ctx.drawImage(image, tx + x, rail - 96 - bob[k], image.width / 2, 96);
-    }
-    for (const { x, r } of stock.wheels) {
-      if (tx + x < -r) continue;
-      ctx.save();
-      ctx.translate(tx + x, rail - r);
-      ctx.rotate(run() / r);
-      ctx.drawImage(wheel, -r, -r, 2 * r, 2 * r);
-      ctx.restore();
-    }
-    // The coupling rod follows the crank pins on the three driving wheels.
-    const crankX = tx + 7 * Math.cos(run() / 15), crankY = rail - 15 + 7 * Math.sin(run() / 15);
-    ctx.fillStyle = INK;
-    ctx.fillRect(crankX - 122, crankY - 1.5, 66, 3);
+    drawTrain(ctx, stock, wheel, tx, run(), bob);
     smoke();
     ctx.fillStyle = PAPER;
     ctx.beginPath();
@@ -317,36 +302,7 @@ import { site } from '../site';
       ctx.fillRect(x, rail + 10, 7, 31);
       ctx.fillRect(x - 1, rail + 8, 9, 4);
     }
-    flag();
-  };
-
-  // A small Philippine flag on a staff on the cab roof, for where I am. It is the one spot of color on the
-  // print, drawn sharp over the dots, and it streams back in the wind with a ripple that grows toward the
-  // free end. The flag is 1:2, with an equilateral white triangle at the staff holding a gold sun and three
-  // gold stars. It rides with the engine as it rocks.
-  const flag = () => {
-    const b = bob[bob.length - 1], X0 = -130, LEN = 24, HT = 12, TOP = -111;
-    const P = (u: number, v: number) => [
-      tx + (X0 - LEN * u),
-      rail + (TOP + HT * v + Math.sin(t * 10 - u * 6) * 1.4 * u) - b,
-    ];
-    const shape = (pts: number[][], color: string) => {
-      ctx.fillStyle = color; ctx.beginPath();
-      pts.forEach(([u, v], i) => { const [x, y] = P(u, v); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
-      ctx.fill();
-    };
-    const band = (v0: number, v1: number) => [...Array(9).keys()].map((i) => [i / 8, v0]).concat([...Array(9).keys()].map((i) => [(8 - i) / 8, v1]));
-    const starDot = (u: number, v: number, r: number) => { const [x, y] = P(u, v); dot(ctx, x, y, r); };
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.6; ctx.beginPath(); // the staff
-    ctx.moveTo(tx + X0, rail - 88 - b); ctx.lineTo(tx + X0, rail + (TOP - 1) - b); ctx.stroke();
-    shape(band(0, 0.5), '#0038a8'); // blue above
-    shape(band(0.5, 1), '#ce1126'); // red below
-    const tip = (0.866 * HT) / LEN;
-    shape([[0, 0], [tip, 0.5], [0, 1]], '#fbf8ee'); // the white triangle
-    ctx.fillStyle = '#fcd116'; ctx.beginPath();
-    starDot(tip / 3, 0.5, 1.6); // the sun
-    starDot(0.035, 0.12, 0.7); starDot(0.035, 0.88, 0.7); starDot(tip - 0.05, 0.5, 0.7); // the stars
-    ctx.fill();
+    drawFlag(ctx, tx, t, bob[bob.length - 1]);
   };
 
   let seeded = false, visible = canvas.clientWidth > 0, last = 0, next = 0, raf = 0;
