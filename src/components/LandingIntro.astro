@@ -1,5 +1,15 @@
 <div id="landing-intro" hidden aria-hidden="true">
-  <div class="wordmark">BCA</div>
+  <div class="paper"></div>
+  <div class="drag">
+    <div class="wordmark">B<span class="dot">.</span><span class="tail">C<span class="dot">.</span>A<span class="dot">.</span></span></div>
+    <div class="selection">
+      <div class="box"><i></i><i></i><i></i><i></i></div>
+      <svg class="cursor" viewBox="0 0 16 21" shape-rendering="crispEdges">
+        <path fill="#161616" d="M0 0h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H9v2h1v2h1v2H9v1H7v-2H6v-2H5v-2H4v-1h-1v1H2v1H1v1H0Z"/>
+        <path fill="#fff" d="M1 2h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1h1v1H8v3h1v2h1v1H8v-1H7v-2H6v-2H5v-2H4v1H3v1H2v1H1Z"/>
+      </svg>
+    </div>
+  </div>
 </div>
 
 <script is:inline>
@@ -13,18 +23,18 @@
       intro.dataset.start = String(performance.now());
       intro.hidden = false;
       const events = new AbortController();
-      const dismiss = () => {
+      const dismiss = () => intro.dispatchEvent(new Event('complete'));
+      intro.addEventListener('complete', () => {
         events.abort();
         clearTimeout(fallback);
         intro.remove();
-      };
+      }, { once: true });
       for (const event of ['keydown', 'pointerdown', 'wheel', 'pagehide']) {
         addEventListener(event, dismiss, { signal: events.signal, passive: true });
       }
       motion.addEventListener('change', dismiss, { signal: events.signal });
       // Keep the page accessible even if the animation bundle never loads.
       const fallback = setTimeout(dismiss, 1500);
-      intro.addEventListener('complete', dismiss, { signal: events.signal });
     }
   }
 </script>
@@ -34,9 +44,37 @@
 
   const intro = document.querySelector<HTMLElement>('#landing-intro:not([hidden])');
   if (intro) {
+    const mark = document.querySelector<HTMLElement>('.top .mark')!;
+    const drag = intro.querySelector<HTMLElement>('.drag')!;
+    const cursor = intro.querySelector('.cursor')!;
+    const box = intro.querySelector('.box')!;
+    const scale = parseFloat(getComputedStyle(mark).fontSize) / parseFloat(getComputedStyle(drag).fontSize);
     const timeline = gsap.timeline({ onComplete: () => intro.dispatchEvent(new Event('complete')) });
-    timeline.to(intro, { opacity: 0, duration: .4, ease: 'power2.inOut' }, .95);
-    // Include time spent loading GSAP in the opening hold.
+    intro.addEventListener('complete', () => timeline.kill(), { once: true });
+
+    // The pointer rides the bottom right corner throughout the selection and drag.
+    timeline
+      .fromTo(cursor, { x: '-8vw', y: '14vh', opacity: 0 }, { x: 0, y: 0, opacity: 1, duration: .27, ease: 'power2.out' }, .06)
+      .to(cursor, { scale: .82, duration: .07, yoyo: true, repeat: 1 }, .28)
+      .set(box, { opacity: 1 }, .35)
+      .to(intro.querySelector('.selection'), { width: '100%', height: '100%', duration: .38, ease: 'power2.inOut' }, .35)
+      .to(drag, {
+        x: () => mark.getBoundingClientRect().left + mark.offsetWidth / 2 - intro.clientWidth / 2,
+        y: () => mark.getBoundingClientRect().top + mark.offsetHeight / 2 - intro.clientHeight / 2,
+        scale, duration: .54, ease: 'power3.inOut',
+      }, .81)
+      .to(intro.querySelector('.paper'), { opacity: 0, duration: .45, ease: 'power2.inOut' }, .88)
+      // Counter the shrinking selection so the pixel pointer stays legible at the drop.
+      .to(cursor, { scale: .55 / scale, duration: .25, ease: 'power2.inOut' }, 1.02)
+      .fromTo(intro.querySelectorAll('.dot'), { scale: .1 }, { width: 'auto', opacity: 1, scale: 1, duration: .22 }, 1.04)
+      .to(box, { opacity: 0, duration: .13 }, 1.19)
+      .to(cursor, { opacity: 0, duration: .12 }, 1.28);
+
+    // The navigation shortens B.C.A. to B. on narrow screens.
+    if (!mark.querySelector<HTMLElement>('.rest')!.offsetWidth) {
+      timeline.to(intro.querySelector('.tail'), { width: 0, opacity: 0, duration: .22 }, 1.04);
+    }
+    // Include time spent loading GSAP in the 1.4-second intro.
     timeline.time((performance.now() - Number(intro.dataset.start)) / 1000, false);
   }
 </script>
@@ -44,7 +82,26 @@
 <style>
   #landing-intro:not([hidden]) {
     position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden;
-    background: var(--bg) var(--grain, none);
+    cursor: none; user-select: none;
   }
-  .wordmark { font: min(26vw, 25vh, 176px)/1 var(--deco); }
+  :global(body:has(#landing-intro:not([hidden])) .top .mark) { opacity: 0; }
+  .paper { position: absolute; inset: 0; background: var(--bg) var(--grain, none); }
+  .drag { position: relative; padding: .04em .14em; font: min(26vw, 25vh, 176px)/1 var(--deco); letter-spacing: .02em; }
+  .wordmark, .tail { display: flex; white-space: nowrap; }
+  .tail { overflow: hidden; }
+  .dot { width: 0; display: flex; justify-content: center; color: var(--accent); opacity: 0; transform-origin: center 80%; }
+  .selection { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+  .box {
+    position: absolute; inset: 0; opacity: 0; color: #3677ed;
+    border: 2px solid; background: rgb(70 136 255 / .18);
+  }
+  .box i { position: absolute; width: 10px; height: 10px; border: 2px solid; background: white; }
+  .box i:nth-child(1) { left: -6px; top: -6px; }
+  .box i:nth-child(2) { right: -6px; top: -6px; }
+  .box i:nth-child(3) { right: -6px; bottom: -6px; }
+  .box i:nth-child(4) { left: -6px; bottom: -6px; }
+  .cursor {
+    position: absolute; left: 100%; top: 100%; width: clamp(32px, 3.8vw, 48px);
+    opacity: 0; transform-origin: top left; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / .2));
+  }
 </style>
