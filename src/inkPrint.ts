@@ -1,6 +1,8 @@
 // Worker: prints the page background (see components/InkBackdrop.astro). Thorny scrollwork, like the engraving on an
-// old railway ticket, is drawn as outlines, then broken into a stipple over a mottled wash of dots.
+// old railway ticket, with Agatha Christie's plants (plants.ts) growing from it, is drawn as outlines, then broken into
+// a stipple over a mottled wash of dots.
 import { hash, noise } from './noise';
+import { Hand, garden, type Name } from './plants';
 
 export type Job = { width: number; height: number; ratio: number; dark: boolean };
 export type Print = { print: ImageBitmap; strokes: ImageBitmap };
@@ -15,18 +17,19 @@ const bayer = Float32Array.from({ length: 64 }, (_, i) => {
 
 // One stem: two rough edges that taper to a point while the stem winds into a curl, with thorns and smaller stems
 // growing from alternate sides. `seed` fixes every random choice, so each page shows the same drawing.
-function stem(c: Pen, x: number, y: number, angle: number, length: number, turn: number, seed: number, depth = 0) {
+function stem(c: Pen, x: number, y: number, angle: number, length: number, turn: number, seed: number, points: number[][], depth = 0) {
   const step = 3, n = Math.round(length / step), thick = length * 0.013 + 0.8;
   const left: number[][] = [], right: number[][] = [];
   let next = 0.16 + 0.1 * hash(seed, 1), side = turn > 0 ? -1 : 1;
   for (let i = 0; i <= n; i++) {
     const t = i / n, w = thick * (1 - t) ** 0.7, nx = -Math.sin(angle), ny = Math.cos(angle);
+    points.push([x, y]);
     const l = w * (0.6 + 0.9 * noise(i * 0.16, seed)), r = w * (0.6 + 0.9 * noise(i * 0.16, seed + 40));
     left.push([x + nx * l, y + ny * l]);
     right.push([x - nx * r, y - ny * r]);
     if (t > next && t < 0.86) {
       const k = hash(seed, i), room = length * (1 - t * 0.5);
-      if (depth < 2 && room > 90) stem(c, x, y, angle + side * (0.35 + 0.4 * k), room * (0.4 + 0.3 * k), side * (0.8 + 0.5 * k), seed * 7 + i, depth + 1);
+      if (depth < 2 && room > 90) stem(c, x, y, angle + side * (0.35 + 0.4 * k), room * (0.4 + 0.3 * k), side * (0.8 + 0.5 * k), seed * 7 + i, points, depth + 1);
       const reach = w * 1.6 + 3 + 6 * k, tip = angle - side * 0.7;
       c.moveTo(x - Math.cos(angle) * 2, y - Math.sin(angle) * 2);
       c.lineTo(x + Math.cos(tip) * reach, y + Math.sin(tip) * reach);
@@ -42,21 +45,46 @@ function stem(c: Pen, x: number, y: number, angle: number, length: number, turn:
   for (const edge of [left, right]) edge.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py)));
 }
 
-function draw(c: Pen, w: number, h: number) {
-  const u = Math.sqrt(w * h);
+// The vines: x and y as shares of the window, then heading (turns of a circle), length (share of u), curl and seed.
+const VINES = [
+  [-0.01, 1.02, -0.2, 0.8, 1, 3],
+  [-0.01, 0.52, -0.16, 0.5, -1.1, 11],
+  [0.1, -0.02, 0.2, 0.55, 1.1, 23],
+  [1.01, -0.02, 0.32, 0.8, 1, 31],
+  [1.01, 0.5, 0.36, 0.5, -1.1, 47],
+  [0.9, 1.02, -0.3, 0.55, 1.1, 59],
+  [0.36, 1.02, -0.12, 0.5, -1, 67],
+  [0.62, -0.02, 0.38, 0.5, -1, 71],
+];
+// The plants, three to a side: which, side (-1 left, 1 right), how far from the window's edge to the text (0 to 1),
+// where its foot stands (share of the height), lean and size. Each moves to the nearest vine that leaves it
+// clear of the text, and grows from there.
+const PLANTS: [Name, number, number, number, number, number][] = [
+  ['yew', -1, 0.36, 0.4, 0.3, 0.9],
+  ['iris', -1, 0.68, 0.7, 0.02, 0.88],
+  ['foxglove', -1, 0.4, 0.97, -0.03, 0.92],
+  ['hemlock', 1, 0.6, 0.38, -0.04, 0.88],
+  ['monkshood', 1, 0.28, 0.64, 0.04, 0.9],
+  ['geranium', 1, 0.66, 0.98, -0.04, 0.85],
+];
+const COLUMN = 660; // the text and the nav bar
+
+function draw(c: Pen, tint: Pen, w: number, h: number, dark: boolean) {
+  const u = Math.sqrt(w * h), hand = new Hand(c, tint, c.lineWidth), plants = garden(dark), points: number[][] = [];
   c.beginPath();
-  // x and y as shares of the window, then heading (turns of a circle), length (share of u), curl and seed.
-  for (const [x, y, heading, length, turn, seed] of [
-    [-0.01, 1.02, -0.2, 0.8, 1, 3],
-    [-0.01, 0.52, -0.16, 0.5, -1.1, 11],
-    [0.1, -0.02, 0.2, 0.55, 1.1, 23],
-    [1.01, -0.02, 0.32, 0.8, 1, 31],
-    [1.01, 0.5, 0.36, 0.5, -1.1, 47],
-    [0.9, 1.02, -0.3, 0.55, 1.1, 59],
-    [0.36, 1.02, -0.12, 0.5, -1, 67],
-    [0.62, -0.02, 0.38, 0.5, -1, 71],
-  ]) stem(c, x * w, y * h, heading * Math.PI * 2, length * u, turn, seed);
+  for (const [x, y, heading, length, turn, seed] of VINES) stem(c, x * w, y * h, heading * Math.PI * 2, length * u, turn, seed, points);
   c.stroke();
+  // Where a margin is too narrow for a plant, they stand behind the page, and show between the paragraphs.
+  const margin = (w - COLUMN) / 2, lane = margin > 280 ? margin : w * 0.42, scale = Math.min(u / 1140, h / 920);
+  for (const [name, side, across, down, lean, size] of PLANTS) {
+    const x = side < 0 ? across * lane : w - across * lane, y = down * h;
+    let root = [x, y], near = Infinity;
+    for (const p of points) {
+      const d = Math.hypot(p[0] - x, p[1] - y);
+      if (d < near && (side < 0 ? p[0] : w - p[0]) < lane - 100 * size * scale) { near = d; root = p; }
+    }
+    hand.at(root[0], root[1], lean, size * scale, () => plants[name](hand));
+  }
 }
 
 self.onmessage = ({ data }: MessageEvent<Job>) => {
@@ -69,7 +97,10 @@ self.onmessage = ({ data }: MessageEvent<Job>) => {
   c.scale(ratio, ratio);
   c.lineWidth = 1.3;
   c.lineJoin = c.lineCap = 'round';
-  draw(c, width, height);
+  // The flowers' colour, flat, on a plate of its own.
+  const wash = new OffscreenCanvas(w, h), t = wash.getContext('2d', { willReadFrequently: true })!;
+  t.scale(ratio, ratio);
+  draw(c, t, width, height, dark);
   const image = c.getImageData(0, 0, w, h), px = image.data, cell = Math.max(1, Math.round(ratio));
   for (let y = 0, p = 3; y < h; y++) for (let x = 0; x < w; x++, p += 4) {
     if (!px[p]) continue;
@@ -90,6 +121,16 @@ self.onmessage = ({ data }: MessageEvent<Job>) => {
   }
   s.globalAlpha = dark ? 0.34 : 0.38;
   s.drawImage(plate, 0, 0);
+
+  // What the pointer inks in: the same strokes, with the flowers in colour.
+  const petals = t.getImageData(0, 0, w, h).data;
+  for (let y = 0, p = 3; y < h; y++) for (let x = 0; x < w; x++, p += 4) {
+    if (!petals[p]) continue;
+    const line = px[p] === 255;
+    for (let k = 1; k < 4; k++) px[p - k] = line ? petals[p - k] * 0.75 : petals[p - k];
+    if (!line) px[p] = bayer[((y / cell) & 7) * 8 + ((x / cell) & 7)] < 0.42 ? 190 : 0;
+  }
+  c.putImageData(image, 0, 0);
 
   const result: Print = { print: sheet.transferToImageBitmap(), strokes: plate.transferToImageBitmap() };
   self.postMessage(result, { transfer: [result.print, result.strokes] });
