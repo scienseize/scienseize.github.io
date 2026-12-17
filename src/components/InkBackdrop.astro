@@ -96,6 +96,10 @@
     /* lvh: a phone's address bar sliding away must not resize, and so redraw, the print. */
     .ink {
       display: block; position: fixed; inset: 0 0 auto; height: 100lvh; z-index: -1; pointer-events: none;
+      /* Feather the ink across the whole reading column so wrapping text never breaks a stem. */
+      mask-image: linear-gradient(to right,
+        black calc(50% - 400px), rgb(0 0 0 / 0.46) calc(50% - 304px) calc(50% + 304px),
+        black calc(50% + 400px));
       opacity: 0; transition: opacity 0.5s;
     }
     .ink.on { opacity: 1; }
