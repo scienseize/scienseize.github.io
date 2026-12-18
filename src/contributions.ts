@@ -1,6 +1,6 @@
 import { site } from './site';
 
-export const contributionMonths = 3;
+export const contributionMonths = 4;
 const profile = site.socials.find((social) => social.label === 'GitHub')?.href;
 
 async function loadCalendar() {
