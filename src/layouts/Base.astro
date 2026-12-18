@@ -169,6 +169,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     --serif: Literata, Georgia, serif;
     --sans: 'Fira Sans', 'Helvetica Neue', Arial, sans-serif;
     --mono: 'Fira Code', ui-monospace, Menlo, monospace;
+    --lettering: 'Airwave Lettering', var(--mono);
     --deco: Limelight, Georgia, serif;
     --article: Lora, Georgia, serif; /* writing posts, as on Substack */
     --display: 'Inter Tight', 'Helvetica Neue', Arial, sans-serif; /* section page headers */
@@ -288,6 +289,7 @@ const external = (href: string) => !href.startsWith('mailto:');
   .view-link sup { margin-left: 3px; font-size: 0.7em; line-height: 0; }
   /* The way to the projects stands out from the other links, as a solid label. */
   .bar-links a[href='/projects/'] { padding: 1px 6px; border-radius: 2px; background: var(--ink); color: var(--bg); }
+  .bar-links a[href='/projects/'] span { font: 1.15em/1 var(--lettering); }
   .bar-links a[href='/projects/']:hover { background: var(--accent); }
   .bar-links a[aria-current] { view-transition-name: nav-thumb; }
   @view-transition { navigation: auto; }
@@ -326,6 +328,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     .bar-links a { position: relative; }
     .bar-links a::before { content: ''; position: absolute; inset: -10px -2px; } /* a taller tap area */
     .bar-links a[href='/projects/'] { padding-inline: 5px; }
+    .bar-links a[href='/projects/'] span { font-size: 1em; }
     .contact-toggle svg { display: block; color: var(--accent); }
     .contact-toggle { width: 28px; }
     #theme { width: 32px; height: 38px; margin-right: -8px; border: 0; } /* the icon, not its button, ends at the text's edge */

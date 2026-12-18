@@ -1,5 +1,13 @@
 /* The site's typefaces, served from the site itself (Latin and Latin Extended only; other scripts fall back to
    system fonts). Each file downloads only when a page uses characters in its range. */
+/* Airwave Lettering, latin */
+@font-face {
+  font-family: 'Airwave Lettering';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/airwave-lettering-normal-400-latin.woff2) format('woff2');
+}
 /* Caveat, latin-ext */
 @font-face {
   font-family: 'Caveat';
