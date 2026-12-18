@@ -70,6 +70,8 @@ const external = (href: string) => !href.startsWith('mailto:');
     <meta name="twitter:image" content={image} />
     <script type="application/ld+json" set:html={JSON.stringify(person)} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preload" href="/fonts/airwave-lettering-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/fira-code-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/fira-sans-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/literata-normal-400-700-latin.woff2" as="font" type="font/woff2" crossorigin />
     <script is:inline>
@@ -292,25 +294,27 @@ const external = (href: string) => !href.startsWith('mailto:');
   .top a { color: inherit; text-decoration: none; white-space: nowrap; border-radius: 999px; }
   .top :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .bar-links { display: flex; align-items: center; gap: var(--gap); color: var(--muted); }
-  .bar-links a:is(:hover, [aria-current]) { color: var(--ink); }
+  .bar-links a { border-radius: 2px; }
+  .bar-links a:hover { color: var(--ink); }
+  .bar-links a[aria-current] {
+    color: var(--bg); background: var(--ink); box-shadow: 0 0 0 2px var(--ink);
+  }
   .view-link sup { margin-left: 3px; font-size: 0.7em; line-height: 0; }
   /* Work stands out from the other links as a solid label. */
-  .bar-links a[href='/projects/'] { padding: 1px 6px; border-radius: 2px; background: var(--ink); color: var(--bg); }
+  .bar-links a[href='/projects/'] { padding: 1px 6px; background: var(--ink); color: var(--bg); }
   .bar-links a[href='/projects/'] span { font: 1.15em/1 var(--lettering); }
   .bar-links a[href='/projects/']:hover { background: var(--accent); }
   @media (prefers-reduced-motion: no-preference) {
     @view-transition { navigation: auto; }
-  }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
-  @media (width > 640px) {
-    .bar-links a[aria-current] { view-transition-name: nav-thumb; }
-  }
-  @media (max-width: 640px) {
-    /* Match each key to itself across pages so only its pressed state changes. */
+    /* Match each link to itself so labels stay in place as the highlight changes. */
+    .bar-links a[href='/about/'] { view-transition-name: nav-about; }
     .bar-links a[href='/shelf/'] { view-transition-name: nav-shelf; }
     .bar-links a[href='/photos/'] { view-transition-name: nav-photos; }
     .bar-links a[href='/writing/'] { view-transition-name: nav-writing; }
     ::view-transition-group(*) { animation-duration: 160ms; animation-timing-function: ease-out; }
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  @media (max-width: 640px) {
     /* Touch browsers can capture :active in the outgoing page. Only the selected key moves. */
     .bar-links .icon:active { border-color: var(--ink); }
     .bar-links .icon[aria-current] { translate: 0 2px; box-shadow: none; }
@@ -349,7 +353,6 @@ const external = (href: string) => !href.startsWith('mailto:');
     .bar-links :not(.icon) + .icon { border-radius: 4px 0 0 4px; }
     .bar-links .icon:last-child { border-radius: 0 4px 4px 0; }
     #theme { border-radius: 4px; }
-    .bar-links .icon[aria-current] { background: var(--ink); color: var(--bg); }
     #theme:active { translate: 0 2px; box-shadow: none; }
     .bar-links .icon svg { display: block; }
     .bar-links .icon span { display: none; }
