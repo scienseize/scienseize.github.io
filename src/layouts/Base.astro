@@ -291,9 +291,23 @@ const external = (href: string) => !href.startsWith('mailto:');
   .bar-links a[href='/projects/'] { padding: 1px 6px; border-radius: 2px; background: var(--ink); color: var(--bg); }
   .bar-links a[href='/projects/'] span { font: 1.15em/1 var(--lettering); }
   .bar-links a[href='/projects/']:hover { background: var(--accent); }
-  .bar-links a[aria-current] { view-transition-name: nav-thumb; }
-  @view-transition { navigation: auto; }
+  @media (prefers-reduced-motion: no-preference) {
+    @view-transition { navigation: auto; }
+  }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  @media (width > 640px) {
+    .bar-links a[aria-current] { view-transition-name: nav-thumb; }
+  }
+  @media (max-width: 640px) {
+    /* Match each key to itself across pages so only its pressed state changes. */
+    .bar-links a[href='/shelf/'] { view-transition-name: nav-shelf; }
+    .bar-links a[href='/photos/'] { view-transition-name: nav-photos; }
+    .bar-links a[href='/writing/'] { view-transition-name: nav-writing; }
+    ::view-transition-group(*) { animation-duration: 160ms; animation-timing-function: ease-out; }
+    /* Touch browsers can capture :active in the outgoing page. Only the selected key moves. */
+    .bar-links .icon:active { border-color: var(--ink); }
+    .bar-links .icon[aria-current] { translate: 0 2px; box-shadow: none; }
+  }
 
   .mark { display: flex; align-items: center; height: 38px; margin-right: auto; font: 26px/1 var(--deco); letter-spacing: 0.02em; }
   .mark span span { color: var(--accent); }

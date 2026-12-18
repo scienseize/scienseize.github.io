@@ -717,6 +717,10 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
     --tilt: -4deg; transform: rotate(var(--tilt)); opacity: 0.7;
   }
   :root[data-theme='dark'] .file-stamp { color: #d65a4f; }
+  /* Expand inward so the stamp never widens the viewport during a page transition. */
+  @media (max-width: 640px) {
+    .file-stamp { transform-origin: 80% center; }
+  }
   /* Books stand on a double rule, like a ledger line. The shelf gives the books depth (perspective), and a
      little room on top, so a book can turn toward the reader without being cut off. The script slides
      the row so the open book sits in the middle; the ends of the shelf fade out. Sideways drags belong
