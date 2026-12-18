@@ -6,6 +6,10 @@ const days = calendar?.days ?? [];
 const total = days.reduce((sum, day) => sum + day.count, 0);
 const offset = days.length ? new Date(days[0].date).getUTCDay() : 0;
 const weeks = Math.ceil((offset + days.length) / 7);
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((name, weekday) => ({
+  name, count: days.reduce((sum, day) => sum + (new Date(day.date).getUTCDay() === weekday ? day.count : 0), 0),
+}));
+const busiest = Math.max(1, ...weekdays.map(({ count }) => count));
 const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 const counts = (n: number) => `${n.toLocaleString('en-US')} contribution${n === 1 ? '' : 's'}`;
@@ -18,6 +22,11 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
         {summary}
       </a>
     </figcaption>
+    <ul class="weekdays" aria-label="Contributions by weekday">
+      {weekdays.map(({ name, count }) => (
+        <li>{name} <span class="track" aria-hidden="true"><span style={`width:${(count / busiest) * 100}%`} /></span> {count.toLocaleString('en-US')}</li>
+      ))}
+    </ul>
     <div class="months" aria-hidden="true">
       {days.map(({ date }, i) => date.endsWith('-01') && (
         <span style={`grid-column:${Math.min(weeks - 1, Math.floor((i + offset) / 7) + 1)} / span 2`}>
@@ -114,6 +123,7 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
   figcaption { text-wrap: balance; }
   .profile { text-decoration: none; }
   .profile:is(:hover, :focus-visible) { color: var(--ink); text-decoration: underline; }
+  .weekdays { display: none; }
   .months, .days {
     display: grid;
     grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
@@ -124,7 +134,7 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
   .days button:first-child { grid-row: var(--start); }
   .days button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; background: none; }
   .days button::before { content: ''; display: block; height: 100%; }
-  .days button::before {
+  .days button::before, .track span {
     background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
   }
   [data-level="0"]::before { opacity: 0.07; }
@@ -142,10 +152,32 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
       display: grid;
       max-width: none;
       grid-template-columns: 1fr min(58%, var(--calendar-width));
-      column-gap: 20px;
+      column-gap: 32px;
       font-size: 16px;
     }
-    figcaption { grid-row: span 2; align-self: center; }
-    .months { margin-top: 0; }
+    figcaption { margin-bottom: 14px; }
+    .months { grid-area: 1 / 2; align-self: end; margin-top: 0; }
+    .days { grid-area: 2 / 2; }
+    /* One bar per row of the calendar, so each lines up with its weekday's squares. */
+    .weekdays {
+      grid-area: 2 / 1;
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      gap: 2px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      line-height: 1;
+    }
+    .weekdays li {
+      display: grid;
+      grid-template-columns: 3ch 1fr 4ch;
+      gap: 1ch;
+      align-items: center;
+      margin: 0;
+      text-align: right;
+    }
+    .track span { display: block; height: 8px; opacity: 0.48; }
   }
 </style>
