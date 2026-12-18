@@ -25,13 +25,83 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
         </span>
       ))}
     </div>
-    <div class="days" aria-hidden="true">
-      {days.map(({ date, count, level }) => (
-        <span data-level={level} title={`${counts(count)} on ${fullDate.format(new Date(date))}`} />
+    <div class="days" data-contributions role="group" aria-label="Daily contributions. Use arrow keys to explore dates.">
+      {days.map(({ date, count, level }, i) => (
+        <button type="button" data-level={level} tabindex={i === days.length - 1 ? 0 : -1}
+          aria-label={`${counts(count)} on ${fullDate.format(new Date(date))}`}></button>
       ))}
+      <span class="detail" aria-hidden="true" hidden></span>
     </div>
   </figure>
 )}
+
+<script>
+  for (const grid of document.querySelectorAll<HTMLElement>('[data-contributions]')) {
+    const days = [...grid.querySelectorAll('button')];
+    const detail = grid.querySelector<HTMLElement>('.detail')!;
+    let current = days[days.length - 1];
+    let active: HTMLButtonElement | undefined;
+    let pinned: HTMLButtonElement | undefined;
+
+    function show(day?: HTMLButtonElement) {
+      active?.removeAttribute('data-active');
+      active = day;
+      detail.hidden = !day;
+      if (!day) return;
+      day.setAttribute('data-active', '');
+      detail.textContent = day.getAttribute('aria-label');
+      const center = day.offsetLeft + day.offsetWidth / 2;
+      const left = Math.min(center - detail.offsetWidth / 2, grid.clientWidth - detail.offsetWidth);
+      detail.style.left = `${Math.max(0, left)}px`;
+      // Keep the detail clear of the fixed header.
+      const below = day.getBoundingClientRect().top < detail.offsetHeight + 48;
+      detail.style.top = `${day.offsetTop + (below ? day.offsetHeight + 8 : -detail.offsetHeight - 8)}px`;
+    }
+
+    function dismiss() {
+      pinned = undefined;
+      show();
+    }
+
+    grid.addEventListener('pointerover', ({ target, pointerType }) => {
+      if (pointerType !== 'touch' && target instanceof HTMLButtonElement) show(target);
+    });
+    grid.addEventListener('pointerleave', () => {
+      if (active) show(pinned ?? (current.matches(':focus-visible') ? current : undefined));
+    });
+    grid.addEventListener('click', ({ target }) => {
+      if (!(target instanceof HTMLButtonElement)) return;
+      pinned = pinned === target ? undefined : target;
+      show(pinned);
+    });
+
+    // Keep one tab stop. Adjacent columns are a week apart.
+    grid.addEventListener('focusin', ({ target }) => {
+      if (!(target instanceof HTMLButtonElement)) return;
+      current.tabIndex = -1;
+      current = target;
+      current.tabIndex = 0;
+      if (current.matches(':focus-visible')) show(current);
+    });
+    grid.addEventListener('keydown', (event) => {
+      const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      pinned = undefined;
+      days[days.indexOf(current) + step]?.focus();
+    });
+    grid.addEventListener('focusout', (event) => {
+      if (!grid.contains(event.relatedTarget as Node | null)) dismiss();
+    });
+    document.addEventListener('pointerdown', (event) => {
+      if (!grid.contains(event.target as Node)) dismiss();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') dismiss();
+    });
+    window.addEventListener('resize', () => { if (active) show(active); });
+  }
+</script>
 
 <style>
   figure {
@@ -50,17 +120,23 @@ const summary = `${counts(total)} in the last ${contributionMonths} months`;
     gap: 2px;
   }
   .months { margin: 1.5em 0 0.4em; font-size: clamp(10px, 2.5vw, 12px); }
-  .days { grid-auto-flow: column; grid-template-rows: repeat(7, auto); }
-  .days span:first-child { grid-row: var(--start); }
-  .days span {
-    aspect-ratio: 1;
+  .days { position: relative; grid-auto-flow: column; grid-template-rows: repeat(7, auto); }
+  .days button:first-child { grid-row: var(--start); }
+  .days button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 0; background: none; }
+  .days button::before { content: ''; display: block; height: 100%; }
+  .days button::before {
     background: repeating-conic-gradient(var(--ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
   }
-  [data-level="0"] { opacity: 0.07; }
-  [data-level="1"] { opacity: 0.3; }
-  [data-level="2"] { opacity: 0.48; }
-  [data-level="3"] { opacity: 0.72; }
-  .days span:hover { opacity: 1; outline: 1px solid var(--ink); }
+  [data-level="0"]::before { opacity: 0.07; }
+  [data-level="1"]::before { opacity: 0.3; }
+  [data-level="2"]::before { opacity: 0.48; }
+  [data-level="3"]::before { opacity: 0.72; }
+  .days button:is([data-active], :focus-visible) { outline: 2px solid var(--ink); }
+  .detail {
+    position: absolute; z-index: 1; pointer-events: none; width: max-content; max-width: 100%;
+    padding: 5px 8px; border-radius: 3px; background: var(--ink); color: var(--bg);
+    font: 500 12px/1.4 var(--mono); text-align: center;
+  }
   @media (min-width: 540px) {
     figure {
       display: grid;
