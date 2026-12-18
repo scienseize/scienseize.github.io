@@ -39,7 +39,7 @@ Routes (file-based, `src/pages/`):
 
 - `src/pages/index.astro` — home page; just `<Base><Home /></Base>`.
 - `src/pages/projects/index.astro` — `/projects/`; `Home` with `section="projects"`.
-- `src/pages/projects/[slug].astro` — `/projects/<slug>/`; one static page per project (`getStaticPaths` at lines 7-9). It renders the Projects page; the client script then opens that project's sheet.
+- `src/pages/projects/[slug].astro` — `/projects/<slug>/`; one static page per project (`getStaticPaths` at lines 7-9). It renders the Work page; the client script then opens that project's sheet.
 - `src/pages/photos.astro` — `/photos/`; `Home` with `section="photos"`.
 - `src/pages/writing/index.astro` — `/writing/`; non-draft posts grouped by year via `PostList`.
 - `src/pages/writing/[slug].astro` — `/writing/<slug>/`; one page per non-draft post via `Article`.

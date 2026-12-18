@@ -5,7 +5,7 @@ import Contributions from './Contributions.astro';
 import Bag from './Bag.astro';
 import { site, library, photos } from '../site';
 
-// Home and Projects are two views of one page: both are on / and /projects/, one of them hidden, and the first link in
+// Home and Work are two views of one page: both are on / and /projects/, one of them hidden, and the first link in
 // the nav swaps them in place (see the script). /photos/ and /shelf/ each show only their own section.
 // project: on a project's own link (/projects/<slug>/), its title, added to the heading for search engines.
 interface Props { section?: 'projects' | 'photos' | 'shelf'; project?: string }
@@ -116,7 +116,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
 
 {views && <div data-view="/projects/" hidden={!section}>
 <header class="page-head">
-  <p class="kicker">Projects</p>
+  <p class="kicker">Work</p>
   <h1>Things I built.{project && <span class="sr">: {project}</span>}</h1>
 </header>
 <section id="exhibits">
@@ -444,10 +444,9 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   );
   const siteName = document.title.split(' · ').pop()!;
 
-  // The two views, by their address. The first link in the nav always leads to the view that is hidden: "Projects" and
-  // their count from Home, "Home" from Projects.
+  // The first link switches between Work with the project count and Home.
   const views = new Map([...document.querySelectorAll<HTMLElement>('[data-view]')].map((v) => [v.dataset.view!, v]));
-  const viewTitle = () => (views.get('/')?.hidden ? `Projects · ${siteName}` : siteName);
+  const viewTitle = () => (views.get('/')?.hidden ? `Work · ${siteName}` : siteName);
   const showView = (path: string) => {
     if (!views.get(path)?.hidden) return;
     views.forEach((v, p) => { v.hidden = p !== path; });
@@ -455,7 +454,7 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
     const home = path === '/';
     document.querySelectorAll('.view-link').forEach((a) => {
       a.setAttribute('href', home ? '/projects/' : '/');
-      a.querySelector('span')!.textContent = home ? 'Projects' : 'Home';
+      a.querySelector('span')!.textContent = home ? 'Work' : 'Home';
       a.querySelector('sup')!.hidden = !home;
     });
   };
