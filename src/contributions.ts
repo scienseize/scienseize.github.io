@@ -1,5 +1,6 @@
 import { site } from './site';
 
+export const contributionMonths = 3;
 const profile = site.socials.find((social) => social.label === 'GitHub')?.href;
 
 async function loadCalendar() {
@@ -22,7 +23,7 @@ async function loadCalendar() {
   const latest = year.at(-1);
   if (!latest) throw new Error('Missing GitHub calendar');
   const end = new Date(latest.date);
-  const month = end.getUTCMonth() - 6;
+  const month = end.getUTCMonth() - contributionMonths;
   const lastDay = new Date(Date.UTC(end.getUTCFullYear(), month + 1, 0)).getUTCDate();
   const cutoff = Date.UTC(end.getUTCFullYear(), month, Math.min(end.getUTCDate(), lastDay));
   const dayMs = 86_400_000;

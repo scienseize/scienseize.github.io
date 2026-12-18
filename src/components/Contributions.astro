@@ -1,5 +1,5 @@
 ---
-import { getContributions } from '../contributions';
+import { contributionMonths, getContributions } from '../contributions';
 
 const calendar = await getContributions();
 const days = calendar?.days ?? [];
@@ -9,7 +9,7 @@ const weeks = Math.ceil((offset + days.length) / 7);
 const month = new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
 const counts = (n: number) => `${n.toLocaleString('en-US')} contribution${n === 1 ? '' : 's'}`;
-const summary = `${counts(total)} in the last six months`;
+const summary = `${counts(total)} in the last ${contributionMonths} months`;
 ---
 {calendar && (
   <figure style={`--weeks:${weeks};--start:${offset + 1}`}>
