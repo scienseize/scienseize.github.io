@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 16 * * *' # Refresh GitHub activity after midnight in Manila.
   workflow_dispatch:
 
 permissions:
