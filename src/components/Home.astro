@@ -46,10 +46,11 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   </div>
   <TrainBanner />
   <p class="hello" aria-hidden="true" id="hello" data-hellos={JSON.stringify(site.hello)}><span class="pre">{site.hello[0].pre}</span><span class="name"><span class="b">B</span>ill</span><span class="post">{site.hello[0].post}</span></p>
-  <p>measured where the energy goes when a transformer trains in <a href="/projects/energy-anatomy/" data-project="energy-anatomy">Energy Anatomy</a> and cut model energy by up to 41.5%</p>
+  <p>cut sales dashboard load times from about 1 minute to 15 seconds as an intern @ <a class="hl brown" href="https://www.nestle.com.ph/" target="_blank" rel="noopener" aria-label="Nestlé Philippines"><img src="/logos/nestle.svg" alt="" width="256" height="184" />Nestl<span class="acute">e</span> Philippines</a></p>
+  <p>measured where the energy goes when a transformer trains in <a href="/projects/energy-anatomy/" data-project="energy-anatomy">Energy Anatomy</a> and cut model energy by up to 41.5%, best paper @ I-RISE 2026</p>
   <p>won the Poland–Philippines IT Business Summit Hackathon with <span class="keep"><a href="/projects/lakad/" data-project="lakad">Lakad</a>,</span> walking navigation for Makati</p>
   <p>won the grand prize @ <a class="hl red" href="https://www.huawei.com/minisite/ict-competition-2024-2025-global/en/award.html" target="_blank" rel="noopener"><img src="/logos/huawei.png" alt="" width="112" height="84" />Huawei ICT Competition</a> global finals in Shenzhen</p>
-  <p class="aside">top 1% in Valorant, League of Legends, Rainbow Six Siege and CS:GO</p>
+  <p class="aside">avid gamer, top 1% in <span class="keep"><img src="/logos/valorant.svg" alt="" width="24" height="24" />Valorant,</span> <span class="keep"><img src="/logos/leagueoflegends.svg" alt="" width="24" height="24" />League of Legends,</span> <span class="keep"><img src="/logos/rainbowsix.svg" alt="" width="18" height="24" />Rainbow Six Siege</span> and <span class="keep"><img src="/logos/counterstrike.svg" alt="" width="24" height="24" />CS:GO</span></p>
   <p class="outro">
     <a href="/about/">more about me</a>
     <a href="/resume.pdf">resume (PDF)</a>
@@ -576,16 +577,24 @@ const wear = (year: number) => Math.min(1, Math.max(0, (new Date().getFullYear()
   :global([data-theme='dark']) .blue img { filter: brightness(1.8); }
   .blue { --tint: #2f6fb3; }
   .red { --tint: #d0302a; }
+  .brown { --tint: #8a6d4b; }
+  :global([data-theme='dark']) .brown img { filter: brightness(2.2); }
+  /* The lettering font has no é, so the accent is drawn over its e. */
+  .acute { position: relative; }
+  .acute::after { content: ''; position: absolute; left: 42%; top: 0.02em; width: 0.26em; height: 0.11em; background: currentColor; transform: rotate(-35deg); }
   .opening {
     padding: 0; border: 0; background: none; font: 1em/1.5 var(--lettering); color: var(--accent); cursor: pointer;
     text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px;
   }
   .opening:hover { text-decoration-thickness: 2px; }
   .opening:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-  .keep { white-space: nowrap; } /* a link and the comma after it */
+  .keep { white-space: nowrap; } /* a link or game and the comma after it */
   .hello + p { margin-top: 16px; }
   .intro > p:not(.hello) { margin-block: 12px; }
   .intro > .aside { color: var(--muted); }
+  /* The game logos are black, toned down to sit with the muted text. */
+  .aside img { display: inline-block; width: auto; height: 0.95em; margin-right: 0.3em; vertical-align: -0.1em; opacity: 0.65; }
+  :global([data-theme='dark']) .aside img { filter: invert(1); }
   /* Intro links lean in slightly on hover, like a word under a magnifying glass. */
   .intro p a {
     display: inline-block; text-decoration-color: var(--muted);

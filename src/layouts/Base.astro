@@ -24,12 +24,13 @@ const person = {
   address: { '@type': 'PostalAddress', addressLocality: 'Manila', addressCountry: 'PH' },
   sameAs: site.socials.filter((s) => s.href).map((s) => s.href),
 };
-const pages = [
+// icon: shown instead of the label on phones, where the label stays as the accessible name.
+const pages: { href: string; label: string; icon?: string }[] = [
   { href: '/about/', label: 'About' },
-  { href: '/shelf/', label: 'Shelf' },
-  { href: '/photos/', label: 'Photos' },
-  { href: '/writing/', label: 'Writing' },
   { href: '/resume.pdf', label: 'Resume' },
+  { href: '/shelf/', label: 'Shelf', icon: '<path d="M4 4.5h4v15H4zM8 4.5h4v15H8zM13.6 5.6l3.8-1 3.7 14.4-3.8 1z"/>' },
+  { href: '/photos/', label: 'Photos', icon: '<path d="M3 8.5a2 2 0 0 1 2-2h2.5L9 4.5h6l1.5 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>' },
+  { href: '/writing/', label: 'Writing', icon: '<path d="M4 20l1.2-4.8L16.4 4a2 2 0 0 1 2.8 0l.8.8a2 2 0 0 1 0 2.8L8.8 18.8zM14 6.4l3.6 3.6"/>' },
 ];
 // The first link shows Work with the project count, or Home when viewing Work.
 const onProjects = Astro.url.pathname.startsWith('/projects/');
@@ -81,20 +82,24 @@ const external = (href: string) => !href.startsWith('mailto:');
     </script>
   </head>
   <body>
-    <!-- The header: a plain bar that stays at the top of the window. On phones the mark shortens to B. and Contact to an
-         envelope, so every link fits on the one row. -->
+    <!-- The header: a plain bar that stays at the top of the window. On phones the mark shortens to B. and Shelf, Photos
+         and Writing become icons, so everything fits on the one row. -->
     <header class="top">
       <a class="mark" href="/" aria-label={`${site.name}, home`}>
         <span>B<span>.</span></span><span class="rest">C<span>.</span>A<span>.</span></span>
       </a>
       <nav class="bar-links" aria-label="Pages">
         <a class="view-link" href={onProjects ? '/' : '/projects/'}><span>{onProjects ? 'Home' : 'Work'}</span><sup aria-hidden="true" hidden={onProjects}>{count}</sup></a>
-        {pages.map((l) => <a href={l.href} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>{l.label}</a>)}
+        {pages.map((l) => (
+          <>
+            <a href={l.href} class:list={{ icon: l.icon }} aria-label={l.icon && l.label} aria-current={Astro.url.pathname.startsWith(l.href) ? 'page' : undefined}>
+              {l.icon && <svg width="15" height="18" viewBox="2 0 20 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={l.icon} />}
+              <span>{l.label}</span>
+            </a>
+            {l.label === 'Resume' && <button class="contact-toggle" type="button" aria-haspopup="dialog" aria-controls="contact-sheet">Contact</button>}
+          </>
+        ))}
       </nav>
-      <button class="contact-toggle" type="button" aria-haspopup="dialog" aria-controls="contact-sheet" aria-label="Contact">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
-        <span>Contact</span>
-      </button>
       <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
     </header>
 
@@ -277,14 +282,16 @@ const external = (href: string) => !href.startsWith('mailto:');
   main:focus { outline: none; } /* focused by script when the view changes */
 
   /* The bar is as wide as the reading column (main's 640px), and its contents line up with the text. */
+  /* Each tab is as wide as its content, with the same --gap between all of them. */
   .top {
+    --gap: 12px;
     position: fixed; z-index: 45; inset: 0 0 auto; max-width: 640px; height: 38px; margin: 0 auto; padding: 0 16px;
-    display: flex; align-items: center; gap: 16px;
+    display: flex; align-items: center; gap: var(--gap);
     background: var(--bg); box-shadow: 0 1px 0 var(--line); font: 13px/1.5 var(--mono);
   }
   .top a { color: inherit; text-decoration: none; white-space: nowrap; border-radius: 999px; }
   .top :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-  .bar-links { display: flex; align-items: center; gap: 16px; color: var(--muted); }
+  .bar-links { display: flex; align-items: center; gap: var(--gap); color: var(--muted); }
   .bar-links a:is(:hover, [aria-current]) { color: var(--ink); }
   .view-link sup { margin-left: 3px; font-size: 0.7em; line-height: 0; }
   /* Work stands out from the other links as a solid label. */
@@ -316,41 +323,48 @@ const external = (href: string) => !href.startsWith('mailto:');
     font: 15px/1 var(--mono); color: var(--ink); background: none; cursor: pointer;
     border: 1px solid var(--line); border-radius: 4px;
   }
-  .contact-toggle { display: none; }
-
-  @media (max-width: 799px) {
-    .top, .bar-links { gap: 11px; }
-    .contact-toggle {
-      position: relative; display: grid; place-items: center; flex: none; height: 34px;
-      padding: 0; border: 0; background: none; cursor: pointer;
-    }
-    .contact-toggle::before { content: ''; position: absolute; inset: -5px 0; }
-    .contact-toggle svg { display: none; }
-    .contact-toggle span {
-      display: flex; align-items: center; gap: 6px; padding: 7px 9px 7px 10px;
-      background: var(--paper); color: var(--ink); font: 500 12px/1.2 var(--mono);
-      clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%);
-    }
-    .contact-toggle span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .bar-links .icon svg { display: none; }
+  /* Contact is a solid label like Work, in red. */
+  .contact-toggle {
+    position: relative; flex: none; padding: 4px 6px; border: 0; border-radius: 2px; cursor: pointer;
+    background: var(--accent); color: var(--bg); font: 1.15em/1 var(--lettering);
   }
+  .contact-toggle::before { content: ''; position: absolute; inset: -8px 0; } /* a taller tap area */
+  .contact-toggle:hover { background: var(--ink); }
+
   @media (max-width: 640px) {
     html { scroll-padding-top: 46px; } /* keyboard focus never lands under the bar */
-    .top { gap: 0; }
+    .top { --gap: clamp(6px, 2.05vw, 14px); --key: 24px; --edge: color-mix(in srgb, var(--ink) 32%, var(--bg)); }
     .mark { font-size: 20px; }
-    .mark .rest, .contact-toggle span { display: none; }
-    .bar-links { flex: 1; justify-content: space-between; gap: 0; margin: 0 4px 0 10px; font: min(14px, 3vw)/1.5 var(--sans); }
+    .mark .rest { display: none; }
+    .bar-links { font: min(14px, 3vw)/1.5 var(--sans); }
     .bar-links a { position: relative; }
-    .bar-links a::before { content: ''; position: absolute; inset: -10px -2px; } /* a taller tap area */
-    .bar-links a[href='/projects/'] { padding-inline: 5px; }
+    /* The icons and the theme button are raised keys, so they read as buttons without a label. The three page
+       icons join into one strip; the key for the current page is pressed in. */
+    .bar-links .icon, #theme {
+      position: relative; display: grid; place-items: center; width: var(--key); height: 26px; border: 1px solid var(--edge);
+      border-radius: 0; background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 var(--edge);
+    }
+    .bar-links .icon + .icon { margin-left: calc(-1px - var(--gap)); }
+    .bar-links :not(.icon) + .icon { border-radius: 4px 0 0 4px; }
+    .bar-links .icon:last-child { border-radius: 0 4px 4px 0; }
+    #theme { border-radius: 4px; }
+    .bar-links .icon[aria-current] { background: var(--ink); color: var(--bg); }
+    #theme:active { translate: 0 2px; box-shadow: none; }
+    .bar-links .icon svg { display: block; }
+    .bar-links .icon span { display: none; }
+    .bar-links a::before { content: ''; position: absolute; inset: -10px -4px; } /* a taller tap area */
+    :is(.bar-links .icon, #theme)::before { content: ''; position: absolute; inset: -7px 0; }
+    .bar-links a[href='/projects/'], .contact-toggle { padding-inline: 5px; }
     .bar-links a[href='/projects/'] span { font-size: 1em; }
     .view-link sup { margin-left: 2px; font: 500 max(9px, 0.7em)/0 var(--mono); vertical-align: 0.25em; }
-    .contact-toggle svg { display: block; color: var(--accent); }
-    .contact-toggle { width: 28px; }
-    #theme { width: 32px; height: 38px; margin-right: -8px; border: 0; } /* the icon, not its button, ends at the text's edge */
+    .contact-toggle { font-size: min(14px, 3vw); }
+  }
+  @media (max-width: 399px) {
+    .bar-links a[href='/projects/'], .contact-toggle { padding-inline: 3px; }
   }
   @media (max-width: 359px) {
-    .top { padding-inline: 10px; }
-    .bar-links a[href='/projects/'] { padding-inline: 3px; }
+    .top { --key: 22px; padding-inline: 10px; }
   }
 
   .label {
