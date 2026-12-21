@@ -109,6 +109,7 @@ const external = (href: string) => !href.startsWith('mailto:');
       <defs>
         <clipPath id="theme-ink"><path /></clipPath>
         <clipPath id="theme-paper"><path clip-rule="evenodd" /></clipPath>
+        <clipPath id="theme-train"><path clip-rule="evenodd" /></clipPath>
       </defs>
     </svg>
     <InkBackdrop />
@@ -327,6 +328,13 @@ const external = (href: string) => !href.startsWith('mailto:');
     :root.theme-reveal[data-theme='light']::view-transition-old(root) { clip-path: url(#theme-ink); z-index: 1; }
     :root.theme-reveal[data-theme='dark']::view-transition-old(root),
     :root.theme-reveal[data-theme='light']::view-transition-new(root) { clip-path: url(#theme-paper); }
+    /* Show the live train on both sides of the ink rim. The outgoing snapshot is a still. */
+    :root.theme-reveal .train .hero { view-transition-name: train; }
+    :root.theme-reveal::view-transition-group(train) { animation: none; clip-path: url(#theme-train); }
+    :root.theme-reveal::view-transition-old(train) { display: none; }
+    :root.theme-reveal::view-transition-new(train) {
+      animation: none; mix-blend-mode: normal; clip-path: inset(var(--train-hidden) 0 0 round 2px);
+    }
   }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   @media (max-width: 640px) {

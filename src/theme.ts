@@ -65,11 +65,21 @@ button.addEventListener('click', (event) => {
   const outline = spread(box.left + box.width / 2, box.top + box.height / 2, width, height);
   const ink = document.querySelector<SVGPathElement>('#theme-ink path')!;
   const paper = document.querySelector<SVGPathElement>('#theme-paper path')!;
+  const train = document.querySelector('.train .hero')?.getBoundingClientRect();
+  const trainMask = train?.width ? document.querySelector<SVGPathElement>('#theme-train path') : null;
+  if (train && trainMask) {
+    // The train has its own coordinate space. Keep its scrolled edge behind the fixed header.
+    trainMask.setAttribute('transform', `translate(${-train.left} ${-train.top})`);
+    const header = document.querySelector('.top')!.getBoundingClientRect();
+    root.style.setProperty('--train-hidden', `${Math.max(0, header.bottom - train.top)}px`);
+  }
   const screen = `M0 0H${width}V${height}H0Z`;
   const draw = (t: number) => {
-    ink.setAttribute('d', outline(t));
     // The paper clears a little ahead of the dark page, leaving an ink rim over images.
-    paper.setAttribute('d', screen + outline(t + 0.025 * Math.sin(Math.PI * t)));
+    const inside = outline(t), outside = screen + outline(t + 0.025 * Math.sin(Math.PI * t));
+    ink.setAttribute('d', inside);
+    paper.setAttribute('d', outside);
+    trainMask?.setAttribute('d', outside + inside);
   };
   draw(retract ? 1 : 0);
   root.classList.add('theme-reveal');
@@ -78,12 +88,20 @@ button.addEventListener('click', (event) => {
   reveal.ready.then(() => {
     // Use the transition's clock, but draw the paths in SVG. Animated CSS clip-path masks
     // can be cropped to a fraction of the viewport on high-density displays.
-    const clock = root.animate([{ opacity: 1 }, { opacity: 1 }], {
-      pseudoElement: '::view-transition-group(root)',
+    const timing: KeyframeAnimationOptions = {
       duration: width <= 640 ? 1450 : 1650,
       easing: 'cubic-bezier(0.34, 0.19, 0.64, 0.83)',
       direction: retract ? 'reverse' : 'normal',
+    };
+    const clock = root.animate([{ opacity: 1 }, { opacity: 1 }], {
+      ...timing, pseudoElement: '::view-transition-group(root)',
     });
+    // The live train sits above the flashlight. Match the shade outside its beam in each theme.
+    if (train?.width && document.querySelector('.flashlight.on')) {
+      root.animate([{ filter: 'brightness(0.9)' }, { filter: 'brightness(0.78)' }], {
+        ...timing, pseudoElement: '::view-transition-new(train)',
+      });
+    }
     const tick = () => {
       const t = clock.effect!.getComputedTiming().progress;
       if (t == null) return;
@@ -95,6 +113,7 @@ button.addEventListener('click', (event) => {
   reveal.finished.then(() => {
     cancelAnimationFrame(frame);
     root.classList.remove('theme-reveal');
+    root.style.removeProperty('--train-hidden');
     reveal = null;
   });
 });
