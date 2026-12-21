@@ -121,6 +121,8 @@ const external = (href: string) => !href.startsWith('mailto:');
 
     <div class="flashlight" aria-hidden="true"></div>
     <script>
+      import '../theme';
+
       // Smooth scrolling for the mouse wheel and trackpad (touch screens keep their own scroll). The dialogs
       // scroll natively, and Lenis pauses while one is open, since the page under it is locked (overflow: hidden).
       // With reduced motion, scroll tracks the wheel 1:1.
@@ -141,39 +143,6 @@ const external = (href: string) => !href.startsWith('mailto:');
       };
       tick();
       setInterval(tick, 1000);
-
-      {
-        const root = document.documentElement;
-        const button = document.getElementById('theme');
-        const calm = matchMedia('(prefers-reduced-motion: reduce)');
-        let reveal;
-        const toggle = () => {
-          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
-          root.dataset.theme = next;
-          try { localStorage.setItem('theme', next); } catch {}
-        };
-        button.addEventListener('click', (event) => {
-          if (reveal || !document.startViewTransition || calm.matches || !event.detail) {
-            reveal?.skipTransition();
-            return toggle();
-          }
-
-          // Start at the key's centre even when the tap lands in its extended hit area.
-          const box = button.getBoundingClientRect();
-          const x = box.left + box.width / 2, y = box.top + box.height / 2;
-          const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-          root.style.setProperty('--theme-origin', `${x}px ${y}px`);
-          root.style.setProperty('--theme-radius', `${Math.ceil(radius)}px`);
-          root.classList.add('theme-reveal');
-          reveal = document.startViewTransition(toggle);
-          reveal.finished.then(() => {
-            root.classList.remove('theme-reveal');
-            root.style.removeProperty('--theme-origin');
-            root.style.removeProperty('--theme-radius');
-            reveal = null;
-          });
-        });
-      }
 
       // Flashlight: a soft, warm beam that sits right under the mouse, like a detective's torch. Mouse only.
       // It used to trail behind the mouse, which read as lag.
@@ -343,14 +312,6 @@ const external = (href: string) => !href.startsWith('mailto:');
     :root.theme-reveal .bar-links a[href] { view-transition-name: none; }
     :root.theme-reveal::view-transition-image-pair(root) { isolation: auto; }
     :root.theme-reveal::view-transition-old(root), :root.theme-reveal::view-transition-new(root) { mix-blend-mode: normal; }
-    :root.theme-reveal::view-transition-new(root) { animation: ink-reveal 380ms cubic-bezier(0.25, 0.55, 0.45, 1) both; }
-    @media (max-width: 640px) {
-      :root.theme-reveal::view-transition-new(root) { animation-duration: 320ms; }
-    }
-    @keyframes ink-reveal {
-      from { clip-path: circle(0px at var(--theme-origin)); }
-      to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
-    }
   }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   @media (max-width: 640px) {

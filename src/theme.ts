@@ -1,0 +1,80 @@
+import { calm } from './motion';
+import { hash } from './noise';
+
+const root = document.documentElement;
+const button = document.querySelector<HTMLButtonElement>('#theme')!;
+let reveal: ViewTransition | null = null;
+
+const toggle = () => {
+  const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  root.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
+};
+
+// Each frame has the same curves, so the browser can interpolate the outline between poses.
+// The advancing pool catches up with the tendrils as it reaches the most distant corner.
+function spread(x: number, y: number) {
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
+  const count = innerWidth <= 640 ? 52 : 38;
+  const step = 2 * Math.PI / count;
+  const point = (a: number, r: number, side = 0) =>
+    `${Math.round(x + r * Math.cos(a) - side * Math.sin(a))} ${Math.round(y + r * Math.sin(a) + side * Math.cos(a))} `;
+
+  return Array.from({ length: 21 }, (_, frame) => {
+    const t = frame / 20, radius = reach * t;
+    const depth = reach * Math.min(t * 0.85, 0.24, (1 - t) * 0.85);
+    const swell = (a: number) => radius + depth * (0.13 * Math.sin(5 * a + t * 5) + 0.09 * Math.cos(9 * a - t * 7));
+    const shoulder = (i: number, offset = 0) => point(i * step, swell(i * step), offset);
+    let edge = 'M' + shoulder(0), forks = '';
+    // Only the shallow strip above the fixed header key needs the upper half of the pool.
+    for (let i = 0; i < count / 2; i++) {
+      const a = (i + 0.5) * step, base = swell(a), width = step * base;
+      const phase = hash(i, 1) * 2 * Math.PI;
+      const length = depth * (0.15 + 0.78 * hash(i, 2) + 0.12 * Math.sin(phase + 13 * t));
+      const bend = 0.26 * Math.sin(phase - 10 * t);
+      const tip = 0.42 * Math.sin(phase - 10 * t + 1.6);
+      const neck = 0.06 + 0.15 * hash(i, 3);
+      // Local coordinates along and across the strand. Roll the shoulders into a narrow, hooked tip.
+      const p = (along: number, across: number) => point(a, base + length * along, width * across);
+      edge += 'C' + shoulder(i, width * 0.32) + p(0.24, bend - neck) + p(0.43, bend - neck)
+        + 'C' + p(0.72, bend - neck) + p(0.79, tip - 0.04) + p(0.98, tip - 0.018)
+        + 'Q' + p(1.02, tip) + p(0.98, tip + 0.018)
+        + 'C' + p(0.79, tip + 0.04) + p(0.72, bend + neck) + p(0.43, bend + neck)
+        + 'C' + p(0.24, bend + neck) + shoulder(i + 1, -width * 0.32) + shoulder(i + 1);
+
+      // Finer threads split off and melt into neighbouring strands.
+      if (hash(i, 2) > 0.28) {
+        const fork = bend + 0.54 + 0.24 * Math.cos(phase + t * 15);
+        const curl = fork + 0.28 * Math.sin(phase + t * 12);
+        forks += 'M' + p(0.3, bend) + 'C' + p(0.6, bend) + p(0.51, fork) + p(0.8, fork)
+          + 'Q' + p(0.94, fork) + p(1.08, curl) + 'Q' + p(0.93, fork + 0.04) + p(0.8, fork + 0.04)
+          + 'C' + p(0.51, fork + 0.04) + p(0.52, bend + 0.18) + p(0.23, bend) + 'Z';
+      }
+    }
+    edge += 'C' + point(Math.PI, swell(Math.PI), radius) + point(0, swell(0), -radius) + shoulder(0);
+    return { clipPath: `path("${edge}Z${forks}")` };
+  });
+}
+
+button.addEventListener('click', (event) => {
+  if (reveal || !document.startViewTransition || calm() || !event.detail) {
+    reveal?.skipTransition();
+    return toggle();
+  }
+
+  const box = button.getBoundingClientRect();
+  const frames = spread(box.left + box.width / 2, box.top + box.height / 2);
+  root.classList.add('theme-reveal');
+  reveal = document.startViewTransition(toggle);
+  reveal.ready.then(() => {
+    root.animate(frames, {
+      pseudoElement: '::view-transition-new(root)',
+      duration: innerWidth <= 640 ? 1450 : 1650,
+      easing: 'cubic-bezier(0.34, 0.19, 0.64, 0.83)',
+    });
+  }, () => {}); // A second tap can skip the transition before the snapshots are ready.
+  reveal.finished.then(() => {
+    root.classList.remove('theme-reveal');
+    reveal = null;
+  });
+});
