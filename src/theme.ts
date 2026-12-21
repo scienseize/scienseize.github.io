@@ -13,9 +13,9 @@ const toggle = () => {
 
 // Each frame has the same curves, so the browser can interpolate the outline between poses.
 // The advancing pool catches up with the tendrils as it reaches the most distant corner.
-function spread(x: number, y: number) {
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 4;
-  const count = innerWidth <= 640 ? 52 : 38;
+function spread(x: number, y: number, width: number, height: number) {
+  const reach = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y))) + 4;
+  const count = width <= 640 ? 52 : 38;
   const step = 2 * Math.PI / count;
   const point = (a: number, r: number, side = 0) =>
     `${Math.round(x + r * Math.cos(a) - side * Math.sin(a))} ${Math.round(y + r * Math.sin(a) + side * Math.cos(a))} `;
@@ -26,8 +26,7 @@ function spread(x: number, y: number) {
     const swell = (a: number) => radius + depth * (0.13 * Math.sin(5 * a + t * 5) + 0.09 * Math.cos(9 * a - t * 7));
     const shoulder = (i: number, offset = 0) => point(i * step, swell(i * step), offset);
     let edge = 'M' + shoulder(0), forks = '';
-    // Only the shallow strip above the fixed header key needs the upper half of the pool.
-    for (let i = 0; i < count / 2; i++) {
+    for (let i = 0; i < count; i++) {
       const a = (i + 0.5) * step, base = swell(a), width = step * base;
       const phase = hash(i, 1) * 2 * Math.PI;
       const length = depth * (0.15 + 0.78 * hash(i, 2) + 0.12 * Math.sin(phase + 13 * t));
@@ -51,8 +50,7 @@ function spread(x: number, y: number) {
           + 'C' + p(0.51, fork + 0.04) + p(0.52, bend + 0.18) + p(0.23, bend) + 'Z';
       }
     }
-    edge += 'C' + point(Math.PI, swell(Math.PI), radius) + point(0, swell(0), -radius) + shoulder(0);
-    return { clipPath: `path("${edge}Z${forks}")` };
+    return edge + 'Z' + forks;
   });
 }
 
@@ -62,15 +60,29 @@ button.addEventListener('click', (event) => {
     return toggle();
   }
 
+  const retract = root.dataset.theme === 'dark';
   const box = button.getBoundingClientRect();
-  const frames = spread(box.left + box.width / 2, box.top + box.height / 2);
+  const width = Math.max(innerWidth, root.clientWidth), height = Math.max(innerHeight, root.clientHeight);
+  const paths = spread(box.left + box.width / 2, box.top + box.height / 2, width, height);
   root.classList.add('theme-reveal');
   reveal = document.startViewTransition(toggle);
   reveal.ready.then(() => {
-    root.animate(frames, {
-      pseudoElement: '::view-transition-new(root)',
-      duration: innerWidth <= 640 ? 1450 : 1650,
+    const timing: KeyframeAnimationOptions = {
+      duration: width <= 640 ? 1450 : 1650,
       easing: 'cubic-bezier(0.34, 0.19, 0.64, 0.83)',
+      direction: retract ? 'reverse' : 'normal',
+    };
+    // Always clip the dark snapshot on top. When returning to paper it is the outgoing page.
+    root.animate(paths.map(path => ({ clipPath: `path("${path}")` })), {
+      ...timing, pseudoElement: retract ? '::view-transition-old(root)' : '::view-transition-new(root)',
+    });
+    // The paper clears just ahead of the dark page, exposing a rim of ink even over unchanged images.
+    const screen = `M0 0H${width}V${height}H0Z`;
+    root.animate(paths.map((path, i) => {
+      const t = i / (paths.length - 1);
+      return { clipPath: `path(evenodd, "${screen}${path}")`, offset: t - 0.025 * Math.sin(Math.PI * t) };
+    }), {
+      ...timing, pseudoElement: retract ? '::view-transition-new(root)' : '::view-transition-old(root)',
     });
   }, () => {}); // A second tap can skip the transition before the snapshots are ready.
   reveal.finished.then(() => {
