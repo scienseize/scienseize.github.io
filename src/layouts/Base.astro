@@ -142,11 +142,38 @@ const external = (href: string) => !href.startsWith('mailto:');
       tick();
       setInterval(tick, 1000);
 
-      document.getElementById('theme').addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
-        try { localStorage.setItem('theme', next); } catch {}
-      });
+      {
+        const root = document.documentElement;
+        const button = document.getElementById('theme');
+        const calm = matchMedia('(prefers-reduced-motion: reduce)');
+        let reveal;
+        const toggle = () => {
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try { localStorage.setItem('theme', next); } catch {}
+        };
+        button.addEventListener('click', (event) => {
+          if (reveal || !document.startViewTransition || calm.matches || !event.detail) {
+            reveal?.skipTransition();
+            return toggle();
+          }
+
+          // Start at the key's centre even when the tap lands in its extended hit area.
+          const box = button.getBoundingClientRect();
+          const x = box.left + box.width / 2, y = box.top + box.height / 2;
+          const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+          root.style.setProperty('--theme-origin', `${x}px ${y}px`);
+          root.style.setProperty('--theme-radius', `${Math.ceil(radius)}px`);
+          root.classList.add('theme-reveal');
+          reveal = document.startViewTransition(toggle);
+          reveal.finished.then(() => {
+            root.classList.remove('theme-reveal');
+            root.style.removeProperty('--theme-origin');
+            root.style.removeProperty('--theme-radius');
+            reveal = null;
+          });
+        });
+      }
 
       // Flashlight: a soft, warm beam that sits right under the mouse, like a detective's torch. Mouse only.
       // It used to trail behind the mouse, which read as lag.
@@ -312,6 +339,18 @@ const external = (href: string) => !href.startsWith('mailto:');
     .bar-links a[href='/photos/'] { view-transition-name: nav-photos; }
     .bar-links a[href='/writing/'] { view-transition-name: nav-writing; }
     ::view-transition-group(*) { animation-duration: 160ms; animation-timing-function: ease-out; }
+    /* Keep the links in the page snapshot so the same ink edge crosses the header and the page. */
+    :root.theme-reveal .bar-links a[href] { view-transition-name: none; }
+    :root.theme-reveal::view-transition-image-pair(root) { isolation: auto; }
+    :root.theme-reveal::view-transition-old(root), :root.theme-reveal::view-transition-new(root) { mix-blend-mode: normal; }
+    :root.theme-reveal::view-transition-new(root) { animation: ink-reveal 380ms cubic-bezier(0.25, 0.55, 0.45, 1) both; }
+    @media (max-width: 640px) {
+      :root.theme-reveal::view-transition-new(root) { animation-duration: 320ms; }
+    }
+    @keyframes ink-reveal {
+      from { clip-path: circle(0px at var(--theme-origin)); }
+      to { clip-path: circle(var(--theme-radius) at var(--theme-origin)); }
+    }
   }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   @media (max-width: 640px) {
@@ -352,7 +391,7 @@ const external = (href: string) => !href.startsWith('mailto:');
     .bar-links .icon + .icon { margin-left: calc(-1px - var(--gap)); }
     .bar-links :not(.icon) + .icon { border-radius: 4px 0 0 4px; }
     .bar-links .icon:last-child { border-radius: 0 4px 4px 0; }
-    #theme { border-radius: 4px; }
+    #theme { border-radius: 4px; -webkit-tap-highlight-color: transparent; }
     #theme:active { translate: 0 2px; box-shadow: none; }
     .bar-links .icon svg { display: block; }
     .bar-links .icon span { display: none; }
