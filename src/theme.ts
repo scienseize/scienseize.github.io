@@ -11,7 +11,6 @@ const toggle = () => {
   try { localStorage.setItem('theme', next); } catch {}
 };
 
-// Each frame has the same curves, so the browser can interpolate the outline between poses.
 // The advancing pool catches up with the tendrils as it reaches the most distant corner.
 function spread(x: number, y: number, width: number, height: number) {
   const reach = Math.ceil(Math.hypot(Math.max(x, width - x), Math.max(y, height - y))) + 4;
@@ -20,8 +19,8 @@ function spread(x: number, y: number, width: number, height: number) {
   const point = (a: number, r: number, side = 0) =>
     `${Math.round(x + r * Math.cos(a) - side * Math.sin(a))} ${Math.round(y + r * Math.sin(a) + side * Math.cos(a))} `;
 
-  return Array.from({ length: 21 }, (_, frame) => {
-    const t = frame / 20, radius = reach * t;
+  return (t: number) => {
+    const radius = reach * t;
     const depth = reach * Math.min(t * 0.85, 0.24, (1 - t) * 0.85);
     const swell = (a: number) => radius + depth * (0.13 * Math.sin(5 * a + t * 5) + 0.09 * Math.cos(9 * a - t * 7));
     const shoulder = (i: number, offset = 0) => point(i * step, swell(i * step), offset);
@@ -51,7 +50,7 @@ function spread(x: number, y: number, width: number, height: number) {
       }
     }
     return edge + 'Z' + forks;
-  });
+  };
 }
 
 button.addEventListener('click', (event) => {
@@ -63,29 +62,38 @@ button.addEventListener('click', (event) => {
   const retract = root.dataset.theme === 'dark';
   const box = button.getBoundingClientRect();
   const width = Math.max(innerWidth, root.clientWidth), height = Math.max(innerHeight, root.clientHeight);
-  const paths = spread(box.left + box.width / 2, box.top + box.height / 2, width, height);
+  const outline = spread(box.left + box.width / 2, box.top + box.height / 2, width, height);
+  const ink = document.querySelector<SVGPathElement>('#theme-ink path')!;
+  const paper = document.querySelector<SVGPathElement>('#theme-paper path')!;
+  const screen = `M0 0H${width}V${height}H0Z`;
+  const draw = (t: number) => {
+    ink.setAttribute('d', outline(t));
+    // The paper clears a little ahead of the dark page, leaving an ink rim over images.
+    paper.setAttribute('d', screen + outline(t + 0.025 * Math.sin(Math.PI * t)));
+  };
+  draw(retract ? 1 : 0);
   root.classList.add('theme-reveal');
   reveal = document.startViewTransition(toggle);
+  let frame = 0;
   reveal.ready.then(() => {
-    const timing: KeyframeAnimationOptions = {
+    // Use the transition's clock, but draw the paths in SVG. Animated CSS clip-path masks
+    // can be cropped to a fraction of the viewport on high-density displays.
+    const clock = root.animate([{ opacity: 1 }, { opacity: 1 }], {
+      pseudoElement: '::view-transition-group(root)',
       duration: width <= 640 ? 1450 : 1650,
       easing: 'cubic-bezier(0.34, 0.19, 0.64, 0.83)',
       direction: retract ? 'reverse' : 'normal',
+    });
+    const tick = () => {
+      const t = clock.effect!.getComputedTiming().progress;
+      if (t == null) return;
+      draw(t);
+      frame = requestAnimationFrame(tick);
     };
-    // Always clip the dark snapshot on top. When returning to paper it is the outgoing page.
-    root.animate(paths.map(path => ({ clipPath: `path("${path}")` })), {
-      ...timing, pseudoElement: retract ? '::view-transition-old(root)' : '::view-transition-new(root)',
-    });
-    // The paper clears just ahead of the dark page, exposing a rim of ink even over unchanged images.
-    const screen = `M0 0H${width}V${height}H0Z`;
-    root.animate(paths.map((path, i) => {
-      const t = i / (paths.length - 1);
-      return { clipPath: `path(evenodd, "${screen}${path}")`, offset: t - 0.025 * Math.sin(Math.PI * t) };
-    }), {
-      ...timing, pseudoElement: retract ? '::view-transition-new(root)' : '::view-transition-old(root)',
-    });
+    frame = requestAnimationFrame(tick);
   }, () => {}); // A second tap can skip the transition before the snapshots are ready.
   reveal.finished.then(() => {
+    cancelAnimationFrame(frame);
     root.classList.remove('theme-reveal');
     reveal = null;
   });

@@ -105,6 +105,12 @@ const external = (href: string) => !href.startsWith('mailto:');
       <button id="theme" type="button" aria-label="Toggle dark mode">◐</button>
     </header>
 
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <clipPath id="theme-ink"><path /></clipPath>
+        <clipPath id="theme-paper"><path clip-rule="evenodd" /></clipPath>
+      </defs>
+    </svg>
     <InkBackdrop />
     <Contact contacts={contacts} />
     <main tabindex="-1"><slot /></main>
@@ -317,7 +323,10 @@ const external = (href: string) => !href.startsWith('mailto:');
     :root.theme-reveal::view-transition-old(root), :root.theme-reveal::view-transition-new(root) {
       inset: 0; width: 100%; height: 100%; mix-blend-mode: normal;
     }
-    :root.theme-reveal[data-theme='light']::view-transition-old(root) { z-index: 1; }
+    :root.theme-reveal[data-theme='dark']::view-transition-new(root),
+    :root.theme-reveal[data-theme='light']::view-transition-old(root) { clip-path: url(#theme-ink); z-index: 1; }
+    :root.theme-reveal[data-theme='dark']::view-transition-old(root),
+    :root.theme-reveal[data-theme='light']::view-transition-new(root) { clip-path: url(#theme-paper); }
   }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   @media (max-width: 640px) {
